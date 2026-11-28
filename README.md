@@ -1,0 +1,56 @@
+# SOM Polypharmacy Safety Agent
+
+> **Clinical decision support for qualified clinicians only.** This service identifies
+> *potential* medication-related problems and presents them, with source and rationale,
+> for clinician review. It does not diagnose, prescribe, change prescriptions, block
+> prescribing, or replace clinical judgement. See [docs/intended-use.md](docs/intended-use.md).
+
+> **The bundled knowledge base is `SYNTHETIC — NOT FOR CLINICAL USE`.** It exists only to
+> exercise code paths. Licensed clinical content is never committed to this repository.
+
+## Status
+
+| Phase | Scope | State |
+|---|---|---|
+| 1 | Repo scaffold, CI, common libs, KB schema, synthetic fixtures, release loader | **done** |
+| 2 | Normaliser + rule engine (C01, C02, C03, C05, C07) + golden/property tests | pending |
+| 3 | FHIR context, reconciliation, `/v1/checks`, persistence, audit chain | pending |
+| 4 | CDS Hooks, prioritisation/tiering, clinician actions, override analytics | pending |
+| 5 | LLM gateway | pending |
+| 6 | C04, C06, C08–C14 | pending |
+| 7 | React SMART app | pending |
+| 8 | K8s/Helm/Terraform, observability, load + chaos, compliance docs | pending |
+
+## Quick start (development)
+
+```bash
+uv sync                                   # Python 3.12, exact versions from uv.lock
+uv run som-kb validate knowledge_base/fixtures/synthetic_v1
+uv run pytest                             # unit + property tests
+uv run ruff check . && uv run mypy .
+
+# Integration tests against PostgreSQL 16
+docker compose -f infra/docker/docker-compose.dev.yml up -d postgres
+export SOM_TEST_DATABASE_URL=postgresql+asyncpg://som:som@localhost:5432/som
+uv run alembic upgrade head
+uv run pytest -m integration
+```
+
+## Layout
+
+See the specification's repository structure; each `services/*` package is importable as
+`services.<name>`, and the knowledge base as `knowledge_base`.
+
+## Knowledge-base release lifecycle
+
+```
+bundle on disk ──validate──▶ import (draft, checksummed) ──gates + pharmacist approval──▶ active ──▶ retired
+```
+
+* Releases are immutable once imported. PostgreSQL triggers reject changes to content rows
+  and to the checksum.
+* The checksum is SHA-256 over the canonical JSON of the bundle, and it is re-verified on every load.
+* At most one release is `active`. Agent pods poll for activation and hot-swap the
+  in-memory index atomically.
+* Activation needs a user with the `pharmacist` role who is not the importer, plus all
+  activation gates (the golden suite from Phase 2) passing.

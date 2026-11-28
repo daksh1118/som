@@ -1,0 +1,862 @@
+{
+  "$defs": {
+    "AgeGroup": {
+      "description": "Age group for dose limits. Boundaries are configuration (``ClinicalThresholds``).",
+      "enum": [
+        "any",
+        "paediatric",
+        "adult",
+        "older_adult"
+      ],
+      "title": "AgeGroup",
+      "type": "string"
+    },
+    "AllergyClass": {
+      "additionalProperties": false,
+      "description": "Membership of an ingredient in an allergy / cross-sensitivity class.",
+      "properties": {
+        "allergy_class_code": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Allergy Class Code",
+          "type": "string"
+        },
+        "cross_reactivity_level": {
+          "$ref": "#/$defs/CrossReactivity"
+        },
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Ingredient Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ingredient_id",
+        "allergy_class_code",
+        "cross_reactivity_level"
+      ],
+      "title": "AllergyClass",
+      "type": "object"
+    },
+    "ChildPughClass": {
+      "description": "Child-Pugh class.",
+      "enum": [
+        "A",
+        "B",
+        "C"
+      ],
+      "title": "ChildPughClass",
+      "type": "string"
+    },
+    "ConditionCodeSystem": {
+      "description": "Code systems accepted for drug–disease rules.",
+      "enum": [
+        "http://hl7.org/fhir/sid/icd-10",
+        "http://snomed.info/sct"
+      ],
+      "title": "ConditionCodeSystem",
+      "type": "string"
+    },
+    "CriteriaRule": {
+      "additionalProperties": false,
+      "description": "An explicit-criteria rule (Beers, STOPP/START, ACB, QT, AWaRe) as data.\n\n``logic_json`` is interpreted by the rule engine (Phase 6). Its shape is validated\nper ``criteria_set`` by ``knowledge_base/rules/schemas/criteria_logic.schema.json``.",
+      "properties": {
+        "citation": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Citation",
+          "type": "string"
+        },
+        "criteria_set": {
+          "$ref": "#/$defs/CriteriaSet"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "logic_json": {
+          "additionalProperties": true,
+          "title": "Logic Json",
+          "type": "object"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        }
+      },
+      "required": [
+        "id",
+        "criteria_set",
+        "logic_json",
+        "severity",
+        "citation"
+      ],
+      "title": "CriteriaRule",
+      "type": "object"
+    },
+    "CriteriaSet": {
+      "description": "Explicit criteria sets encoded as data rules.",
+      "enum": [
+        "beers2023",
+        "stopp_v3",
+        "start_v3",
+        "acb",
+        "qt",
+        "aware"
+      ],
+      "title": "CriteriaSet",
+      "type": "string"
+    },
+    "CrossReactivity": {
+      "description": "Allergy-class membership strength.\n\n``primary``: the ingredient defines the class (a direct allergy match is contraindicated).\n``cross``: the ingredient may cross-react; the result is a warning, not a contraindication.",
+      "enum": [
+        "primary",
+        "cross"
+      ],
+      "title": "CrossReactivity",
+      "type": "string"
+    },
+    "Crosswalk": {
+      "additionalProperties": false,
+      "description": "Mapping between SNOMED, ATC and an external KB's identifiers.",
+      "properties": {
+        "atc_code": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z](\\d{2}([A-Z]([A-Z](\\d{2})?)?)?)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Atc Code"
+        },
+        "external_kb_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9._:\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "External Kb Id"
+        },
+        "mapped_by": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Mapped By",
+          "type": "string"
+        },
+        "snomed_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Snomed Id",
+          "type": "string"
+        },
+        "verified_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verified At"
+        },
+        "verified_by": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Verified By"
+        }
+      },
+      "required": [
+        "snomed_id",
+        "mapped_by"
+      ],
+      "title": "Crosswalk",
+      "type": "object"
+    },
+    "DoseLimit": {
+      "additionalProperties": false,
+      "description": "Maximum single and daily dose for an ingredient by route and age group.",
+      "properties": {
+        "age_group": {
+          "$ref": "#/$defs/AgeGroup"
+        },
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "max_daily": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Daily"
+        },
+        "max_single": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Single"
+        },
+        "route": {
+          "$ref": "#/$defs/Route"
+        },
+        "source_ref": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Source Ref",
+          "type": "string"
+        },
+        "unit_ucum": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Unit Ucum",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ingredient_id",
+        "route",
+        "age_group",
+        "unit_ucum",
+        "source_ref"
+      ],
+      "title": "DoseLimit",
+      "type": "object"
+    },
+    "DrugDisease": {
+      "additionalProperties": false,
+      "description": "Drug–disease contraindication/caution rule.",
+      "properties": {
+        "condition_code": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Condition Code",
+          "type": "string"
+        },
+        "condition_code_system": {
+          "$ref": "#/$defs/ConditionCodeSystem"
+        },
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "note": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "source_ref": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ingredient_id",
+        "condition_code_system",
+        "condition_code",
+        "severity",
+        "note",
+        "source_ref"
+      ],
+      "title": "DrugDisease",
+      "type": "object"
+    },
+    "EvidenceLevel": {
+      "description": "Strength of evidence behind an interaction record (source-defined scale, normalised).",
+      "enum": [
+        "established",
+        "probable",
+        "suspected",
+        "theoretical",
+        "unknown"
+      ],
+      "title": "EvidenceLevel",
+      "type": "string"
+    },
+    "HepaticRule": {
+      "additionalProperties": false,
+      "description": "Hepatic rule keyed by Child-Pugh class.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RuleAction"
+        },
+        "child_pugh_class": {
+          "$ref": "#/$defs/ChildPughClass"
+        },
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "note": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        },
+        "source_ref": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ingredient_id",
+        "child_pugh_class",
+        "action",
+        "note",
+        "source_ref"
+      ],
+      "title": "HepaticRule",
+      "type": "object"
+    },
+    "Ingredient": {
+      "additionalProperties": false,
+      "description": "An active ingredient (substance).",
+      "properties": {
+        "atc_code": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z](\\d{2}([A-Z]([A-Z](\\d{2})?)?)?)?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Atc Code"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "snomed_substance_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9._:\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snomed Substance Id"
+        },
+        "synonyms": {
+          "default": [],
+          "items": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Synonyms",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "title": "Ingredient",
+      "type": "object"
+    },
+    "Interaction": {
+      "additionalProperties": false,
+      "description": "Drug–drug interaction at ingredient level (symmetric).",
+      "properties": {
+        "evidence_level": {
+          "$ref": "#/$defs/EvidenceLevel"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "ingredient_a": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Ingredient A",
+          "type": "string"
+        },
+        "ingredient_b": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Ingredient B",
+          "type": "string"
+        },
+        "management": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Management",
+          "type": "string"
+        },
+        "mechanism": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Mechanism",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "source_ref": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "ingredient_a",
+        "ingredient_b",
+        "severity",
+        "mechanism",
+        "management",
+        "evidence_level",
+        "source_ref"
+      ],
+      "title": "Interaction",
+      "type": "object"
+    },
+    "Product": {
+      "additionalProperties": false,
+      "description": "A marketed product (brand), possibly a fixed-dose combination.",
+      "properties": {
+        "brand_name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Brand Name",
+          "type": "string"
+        },
+        "dose_form": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Dose Form",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "is_fdc": {
+          "title": "Is Fdc",
+          "type": "boolean"
+        },
+        "manufacturer": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Manufacturer"
+        },
+        "route": {
+          "$ref": "#/$defs/Route"
+        },
+        "snomed_product_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9._:\\-]+$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Snomed Product Id"
+        }
+      },
+      "required": [
+        "id",
+        "brand_name",
+        "dose_form",
+        "route",
+        "is_fdc"
+      ],
+      "title": "Product",
+      "type": "object"
+    },
+    "ProductIngredient": {
+      "additionalProperties": false,
+      "description": "Ingredient content of a product, per unit of dose form.",
+      "properties": {
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "product_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Product Id",
+          "type": "string"
+        },
+        "strength_unit_ucum": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Strength Unit Ucum",
+          "type": "string"
+        },
+        "strength_value": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Strength Value"
+        }
+      },
+      "required": [
+        "product_id",
+        "ingredient_id",
+        "strength_value",
+        "strength_unit_ucum"
+      ],
+      "title": "ProductIngredient",
+      "type": "object"
+    },
+    "ReleaseManifest": {
+      "additionalProperties": false,
+      "description": "Release metadata (``kb.release`` without the lifecycle columns).",
+      "properties": {
+        "description": {
+          "default": "",
+          "title": "Description",
+          "type": "string"
+        },
+        "label": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "source_name": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Source Name",
+          "type": "string"
+        },
+        "source_version": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Source Version",
+          "type": "string"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "version": {
+          "pattern": "^\\d+\\.\\d+\\.\\d+([-+][0-9A-Za-z.\\-]+)?$",
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "source_name",
+        "source_version",
+        "synthetic",
+        "label"
+      ],
+      "title": "ReleaseManifest",
+      "type": "object"
+    },
+    "RenalMetric": {
+      "description": "Renal-function metric that a renal rule is expressed in.",
+      "enum": [
+        "crcl",
+        "egfr"
+      ],
+      "title": "RenalMetric",
+      "type": "string"
+    },
+    "RenalRule": {
+      "additionalProperties": false,
+      "description": "Renal rule: applies when ``min <= metric < max`` (either bound may be open).",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RuleAction"
+        },
+        "ingredient_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:\\-]+$",
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "metric": {
+          "$ref": "#/$defs/RenalMetric"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "note": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Note",
+          "type": "string"
+        },
+        "source_ref": {
+          "maxLength": 512,
+          "minLength": 1,
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ingredient_id",
+        "metric",
+        "action",
+        "note",
+        "source_ref"
+      ],
+      "title": "RenalRule",
+      "type": "object"
+    },
+    "Route": {
+      "description": "Administration route (internal vocabulary; FHIR/SNOMED mapping in the normaliser).",
+      "enum": [
+        "oral",
+        "intravenous",
+        "intramuscular",
+        "subcutaneous",
+        "topical",
+        "inhalation",
+        "rectal",
+        "sublingual",
+        "transdermal",
+        "ophthalmic",
+        "otic",
+        "nasal",
+        "vaginal",
+        "any"
+      ],
+      "title": "Route",
+      "type": "string"
+    },
+    "RuleAction": {
+      "description": "What a renal/hepatic rule advises the clinician to consider.",
+      "enum": [
+        "avoid",
+        "reduce",
+        "monitor"
+      ],
+      "title": "RuleAction",
+      "type": "string"
+    },
+    "Severity": {
+      "description": "Base severity of a KB rule, most to least severe.",
+      "enum": [
+        "contraindicated",
+        "major",
+        "moderate",
+        "minor"
+      ],
+      "title": "Severity",
+      "type": "string"
+    },
+    "allergy_classes": {
+      "items": {
+        "$ref": "#/$defs/AllergyClass"
+      },
+      "type": "array"
+    },
+    "criteria_rules": {
+      "items": {
+        "$ref": "#/$defs/CriteriaRule"
+      },
+      "type": "array"
+    },
+    "crosswalk": {
+      "items": {
+        "$ref": "#/$defs/Crosswalk"
+      },
+      "type": "array"
+    },
+    "dose_limits": {
+      "items": {
+        "$ref": "#/$defs/DoseLimit"
+      },
+      "type": "array"
+    },
+    "drug_disease": {
+      "items": {
+        "$ref": "#/$defs/DrugDisease"
+      },
+      "type": "array"
+    },
+    "hepatic_rules": {
+      "items": {
+        "$ref": "#/$defs/HepaticRule"
+      },
+      "type": "array"
+    },
+    "ingredients": {
+      "items": {
+        "$ref": "#/$defs/Ingredient"
+      },
+      "type": "array"
+    },
+    "interactions": {
+      "items": {
+        "$ref": "#/$defs/Interaction"
+      },
+      "type": "array"
+    },
+    "product_ingredients": {
+      "items": {
+        "$ref": "#/$defs/ProductIngredient"
+      },
+      "type": "array"
+    },
+    "products": {
+      "items": {
+        "$ref": "#/$defs/Product"
+      },
+      "type": "array"
+    },
+    "release": {
+      "$ref": "#/$defs/ReleaseManifest"
+    },
+    "renal_rules": {
+      "items": {
+        "$ref": "#/$defs/RenalRule"
+      },
+      "type": "array"
+    }
+  },
+  "$id": "https://som.health/schemas/kb_bundle.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generated from knowledge_base/domain.py — do not edit by hand. Regenerate with: som-kb schema --write",
+  "title": "SOM Polypharmacy KB bundle"
+}

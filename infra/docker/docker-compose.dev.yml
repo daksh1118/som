@@ -1,0 +1,26 @@
+# Local development dependencies only. Not a deployment artefact.
+name: som-polypharmacy-dev
+
+services:
+  postgres:
+    image: postgres:16.6
+    environment:
+      POSTGRES_USER: som
+      POSTGRES_PASSWORD: som          # dev only
+      POSTGRES_DB: som
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U som"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    ports: ["127.0.0.1:6379:6379"]
+
+  # Added in later phases: hapi-fhir (Phase 3), keycloak (Phase 3), redpanda (Phase 3),
+  # snowstorm (Phase 2/3), vllm (Phase 5).
+
+volumes:
+  pgdata:

@@ -1,0 +1,125 @@
+[project]
+name = "som-polypharmacy"
+version = "0.1.0"
+description = "SOM Polypharmacy Safety Agent — clinician-facing medication-safety decision support (not autonomous)."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+license = { text = "Proprietary" }
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "gunicorn>=23.0",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "httpx>=0.28",
+    "tenacity>=9.0",
+    "structlog>=24.4",
+    "pyyaml>=6.0.2",
+    "jsonschema>=4.23",
+    "pyjwt[crypto]>=2.10",
+    "opentelemetry-api>=1.28",
+    "opentelemetry-sdk>=1.28",
+    "opentelemetry-exporter-otlp-proto-http>=1.28",
+    "prometheus-client>=0.21",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "hypothesis>=6.120",
+    "mypy>=1.13",
+    "ruff>=0.8",
+    "bandit[toml]>=1.8",
+    "types-pyyaml>=6.0",
+    "types-jsonschema>=4.23",
+    "cyclonedx-bom>=5.1",
+]
+
+[project.scripts]
+som-kb = "knowledge_base.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["services", "knowledge_base"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"knowledge_base/rules/schemas" = "knowledge_base/rules/schemas"
+"knowledge_base/fixtures" = "knowledge_base/fixtures"
+
+# ----------------------------------------------------------------- ruff
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["web", "infra"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F", "I", "B", "UP", "N", "S", "BLE", "A", "C4", "DTZ", "T20",
+    "SIM", "RET", "PTH", "ERA", "PL", "RUF", "ANN", "ASYNC", "TRY", "PERF",
+]
+ignore = [
+    "PLR0913",  # explicit keyword-heavy constructors are intentional for clinical records
+    "TRY003",   # long messages in domain errors are fine (they never carry PHI)
+    "PLR2004",  # tests compare to literals
+    "PLR0911",  # early-return dispatchers are clearer than nested conditionals
+    "TRY400",   # we deliberately log error *types* without tracebacks (tracebacks may carry PHI)
+    "RUF001", "RUF002", "RUF003",  # en/em dashes and arrows are intentional in clinical text
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "ANN", "PLR2004", "S105", "S106"]
+"migrations/**" = ["ERA001", "E501"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+# ----------------------------------------------------------------- mypy
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unreachable = true
+plugins = ["pydantic.mypy"]
+exclude = ["^web/", "^infra/"]
+
+[[tool.mypy.overrides]]
+module = ["alembic.*"]
+ignore_missing_imports = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
+
+# ----------------------------------------------------------------- pytest
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers --strict-config"
+markers = [
+    "integration: needs external services (PostgreSQL); skipped unless SOM_TEST_DATABASE_URL is set",
+]
+filterwarnings = ["error::DeprecationWarning:services.*", "error::DeprecationWarning:knowledge_base.*"]
+
+[tool.coverage.run]
+branch = true
+source = ["services", "knowledge_base"]
+omit = ["*/__main__.py"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError", "@overload", "\\.\\.\\."]
+
+# ----------------------------------------------------------------- bandit
+[tool.bandit]
+exclude_dirs = ["tests", "web", "infra", ".venv"]

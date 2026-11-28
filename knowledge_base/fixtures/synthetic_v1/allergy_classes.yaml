@@ -1,0 +1,7 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Mirrors the spec example: penicillins → cephalosporins as a warning.
+- {ingredient_id: ing.amoxicillin, allergy_class_code: cls.penicillins,    cross_reactivity_level: primary}
+- {ingredient_id: ing.cefalexin,   allergy_class_code: cls.cephalosporins, cross_reactivity_level: primary}
+- {ingredient_id: ing.cefalexin,   allergy_class_code: cls.penicillins,    cross_reactivity_level: cross}
+- {ingredient_id: ing.ibuprofen,   allergy_class_code: cls.nsaids,         cross_reactivity_level: primary}
+- {ingredient_id: ing.naproxen,    allergy_class_code: cls.nsaids,         cross_reactivity_level: primary}
+- {ingredient_id: ing.aspirin,     allergy_class_code: cls.nsaids,         cross_reactivity_level: cross}

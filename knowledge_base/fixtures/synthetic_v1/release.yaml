@@ -1,0 +1,10 @@
+# SYNTHETIC — NOT FOR CLINICAL USE
+# Development/test fixture. Ingredient names and ATC codes are real for realism. Every
+# identifier, brand, strength, limit, threshold and text is illustrative test data that
+# has NOT been clinically verified. TODO(clinical-review): never ship to production.
+version: "0.1.0-synthetic"
+source_name: "SOM synthetic fixture"
+source_version: "1"
+synthetic: true
+label: "SYNTHETIC — NOT FOR CLINICAL USE"
+description: "Minimal KB exercising duplication, FDC, DDI, allergy, renal, hepatic, dose and criteria code paths."

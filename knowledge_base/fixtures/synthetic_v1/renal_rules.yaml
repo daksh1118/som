@@ -1,0 +1,6 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Ranges are half-open: min <= value < max.
+- {ingredient_id: ing.metformin,      metric: egfr, max: 30,          action: avoid,   note: "SYNTHETIC placeholder note.", source_ref: "SYNTHETIC-FIXTURE#renal-0001"}
+- {ingredient_id: ing.metformin,      metric: egfr, min: 30, max: 45, action: reduce,  note: "SYNTHETIC placeholder note.", source_ref: "SYNTHETIC-FIXTURE#renal-0002"}
+- {ingredient_id: ing.spironolactone, metric: egfr, max: 30,          action: avoid,   note: "SYNTHETIC placeholder note.", source_ref: "SYNTHETIC-FIXTURE#renal-0003"}
+- {ingredient_id: ing.glimepiride,    metric: crcl, max: 30,          action: monitor, note: "SYNTHETIC placeholder note.", source_ref: "SYNTHETIC-FIXTURE#renal-0004"}
+- {ingredient_id: ing.clarithromycin, metric: crcl, max: 30,          action: reduce,  note: "SYNTHETIC placeholder note.", source_ref: "SYNTHETIC-FIXTURE#renal-0005"}

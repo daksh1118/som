@@ -1,0 +1,18 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. All brands and manufacturers are fictitious.
+- {id: prd.synthamol-500,  snomed_product_id: SYN-PRD-0001, brand_name: Synthamol 500,  manufacturer: Synthetic Pharma Ltd, dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synthocold,     snomed_product_id: SYN-PRD-0002, brand_name: Synthocold,     manufacturer: Synthetic Pharma Ltd, dose_form: tablet,  route: oral, is_fdc: true}
+- {id: prd.synbrufen-400,  snomed_product_id: SYN-PRD-0003, brand_name: Synbrufen 400,  manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synaprox-250,   snomed_product_id: SYN-PRD-0004, brand_name: Synaprox 250,   manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synprazole-20,  snomed_product_id: SYN-PRD-0005, brand_name: Synprazole 20,  manufacturer: Synthetic Pharma Ltd, dose_form: capsule, route: oral, is_fdc: false}
+- {id: prd.synpanto-40,    snomed_product_id: SYN-PRD-0006, brand_name: Synpanto 40,    manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synfarin-5,     snomed_product_id: SYN-PRD-0007, brand_name: Synfarin 5,     manufacturer: Synthetic Pharma Ltd, dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synaspirin-75,  snomed_product_id: SYN-PRD-0008, brand_name: Synaspirin 75,  manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synamox-500,    snomed_product_id: SYN-PRD-0009, brand_name: Synamox 500,    manufacturer: Synthetic Pharma Ltd, dose_form: capsule, route: oral, is_fdc: false}
+- {id: prd.syncefalex-500, snomed_product_id: SYN-PRD-0010, brand_name: Syncefalex 500, manufacturer: Fictiva Labs,         dose_form: capsule, route: oral, is_fdc: false}
+- {id: prd.synclar-500,    snomed_product_id: SYN-PRD-0011, brand_name: Synclar 500,    manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synformin-500,  snomed_product_id: SYN-PRD-0012, brand_name: Synformin 500,  manufacturer: Synthetic Pharma Ltd, dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synmet-g1,      snomed_product_id: SYN-PRD-0013, brand_name: Synmet-G1,      manufacturer: Synthetic Pharma Ltd, dose_form: tablet,  route: oral, is_fdc: true}
+- {id: prd.synpril-10,     snomed_product_id: SYN-PRD-0014, brand_name: Synpril 10,     manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synlactone-25,  snomed_product_id: SYN-PRD-0015, brand_name: Synlactone 25,  manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synvastin-20,   snomed_product_id: SYN-PRD-0016, brand_name: Synvastin 20,   manufacturer: Synthetic Pharma Ltd, dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synthamol-susp, snomed_product_id: SYN-PRD-0017, brand_name: Synthamol Suspension, manufacturer: Synthetic Pharma Ltd, dose_form: oral suspension, route: oral, is_fdc: false}

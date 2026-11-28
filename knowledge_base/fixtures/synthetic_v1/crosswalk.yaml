@@ -1,0 +1,3 @@
+# SYNTHETIC — NOT FOR CLINICAL USE.
+- {snomed_id: SYN-SUB-0001, atc_code: N02BE01, external_kb_id: SYN-EXT-0001, mapped_by: synthetic-fixture}
+- {snomed_id: SYN-SUB-0006, atc_code: B01AA03, external_kb_id: SYN-EXT-0006, mapped_by: synthetic-fixture, verified_by: "TODO(clinical-review)", verified_at: "2026-11-28T00:00:00Z"}

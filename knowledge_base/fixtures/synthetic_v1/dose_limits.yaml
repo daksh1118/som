@@ -1,0 +1,7 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Limits are illustrative test data, not dosing guidance.
+- {ingredient_id: ing.paracetamol,    route: oral, age_group: adult,       max_single: 1000, max_daily: 4000, unit_ucum: mg, source_ref: "SYNTHETIC-FIXTURE#dose-0001"}
+- {ingredient_id: ing.paracetamol,    route: oral, age_group: older_adult, max_single: 1000, max_daily: 3000, unit_ucum: mg, source_ref: "SYNTHETIC-FIXTURE#dose-0002"}
+- {ingredient_id: ing.ibuprofen,      route: oral, age_group: adult,       max_single: 800,  max_daily: 2400, unit_ucum: mg, source_ref: "SYNTHETIC-FIXTURE#dose-0003"}
+- {ingredient_id: ing.metformin,      route: oral, age_group: any,                           max_daily: 2000, unit_ucum: mg, source_ref: "SYNTHETIC-FIXTURE#dose-0004"}
+- {ingredient_id: ing.glimepiride,    route: oral, age_group: any,                           max_daily: 8,    unit_ucum: mg, source_ref: "SYNTHETIC-FIXTURE#dose-0005"}
+- {ingredient_id: ing.chlorphenamine, route: any,  age_group: adult,       max_single: 4,    max_daily: 24,   unit_ucum: mg, source_ref: "SYNTHETIC-FIXTURE#dose-0006"}

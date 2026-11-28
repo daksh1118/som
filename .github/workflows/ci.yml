@@ -1,0 +1,102 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_FROZEN: "1"          # fail if uv.lock is out of date: exact pinned versions only
+  PYTHONUTF8: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12", enable-cache: true }
+      - run: uv sync --locked
+      - name: Ruff
+        run: uv run ruff check .
+      - name: mypy --strict
+        run: uv run mypy .
+      - name: Bandit
+        run: uv run bandit -c pyproject.toml -r services knowledge_base
+      - name: KB JSON Schema drift
+        run: uv run som-kb schema --check
+      - name: Synthetic KB bundle validates
+        run: uv run som-kb validate knowledge_base/fixtures/synthetic_v1
+
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16.6   # official image ships contrib (pg_trgm)
+        env:
+          POSTGRES_USER: som
+          POSTGRES_PASSWORD: som
+          POSTGRES_DB: som_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U som" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SOM_TEST_DATABASE_URL: postgresql+asyncpg://som:som@localhost:5432/som_test
+      SOM_ENVIRONMENT: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12", enable-cache: true }
+      - run: uv sync --locked
+      - name: Unit, property and integration tests (coverage gate)
+        run: >-
+          uv run pytest
+          --cov --cov-branch --cov-report=term --cov-report=xml
+          --cov-fail-under=90
+          --junitxml=reports/junit.xml
+      # Phase 2+: per-package gates (rule_engine, normalizer: ≥90% lines, ≥85% branches)
+      # Phase 2+: tests/golden must pass before any KB release can be activated.
+      # Phase 3+: Schemathesis against the OpenAPI document.
+      # Phase 8 : k6 load tests and chaos tests.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            reports/
+            coverage.xml
+
+  sbom-and-image:
+    needs: [lint, test]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write      # keyless cosign signing
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12", enable-cache: true }
+      - run: uv sync --locked
+      - name: CycloneDX SBOM (Python environment)
+        run: uv run cyclonedx-py environment .venv --output-format JSON --output-file sbom.cdx.json
+      - name: Build image
+        run: docker build -f infra/docker/Dockerfile -t som-polypharmacy:${{ github.sha }} .
+      - name: Trivy image scan (fail on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: som-polypharmacy:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom, path: sbom.cdx.json }
+      # NOT YET ENABLED: push + cosign keyless signing on main. Added once the image
+      # registry (Indian region) is chosen; see docs/phase-reports/phase-1.md → decisions.

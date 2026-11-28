@@ -1,0 +1,4 @@
+# SYNTHETIC — NOT FOR CLINICAL USE.
+- {ingredient_id: ing.simvastatin, child_pugh_class: C, action: avoid,   note: "SYNTHETIC placeholder note.", source_ref: "SYNTHETIC-FIXTURE#hep-0001"}
+- {ingredient_id: ing.paracetamol, child_pugh_class: C, action: reduce,  note: "SYNTHETIC placeholder note.", source_ref: "SYNTHETIC-FIXTURE#hep-0002"}
+- {ingredient_id: ing.paracetamol, child_pugh_class: B, action: monitor, note: "SYNTHETIC placeholder note.", source_ref: "SYNTHETIC-FIXTURE#hep-0003"}

@@ -1,0 +1,21 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Strengths are illustrative test data.
+- {product_id: prd.synthamol-500,  ingredient_id: ing.paracetamol,    strength_value: 500, strength_unit_ucum: mg}
+- {product_id: prd.synthocold,     ingredient_id: ing.paracetamol,    strength_value: 325, strength_unit_ucum: mg}
+- {product_id: prd.synthocold,     ingredient_id: ing.phenylephrine,  strength_value: 5,   strength_unit_ucum: mg}
+- {product_id: prd.synthocold,     ingredient_id: ing.chlorphenamine, strength_value: 2,   strength_unit_ucum: mg}
+- {product_id: prd.synbrufen-400,  ingredient_id: ing.ibuprofen,      strength_value: 400, strength_unit_ucum: mg}
+- {product_id: prd.synaprox-250,   ingredient_id: ing.naproxen,       strength_value: 250, strength_unit_ucum: mg}
+- {product_id: prd.synprazole-20,  ingredient_id: ing.omeprazole,     strength_value: 20,  strength_unit_ucum: mg}
+- {product_id: prd.synpanto-40,    ingredient_id: ing.pantoprazole,   strength_value: 40,  strength_unit_ucum: mg}
+- {product_id: prd.synfarin-5,     ingredient_id: ing.warfarin,       strength_value: 5,   strength_unit_ucum: mg}
+- {product_id: prd.synaspirin-75,  ingredient_id: ing.aspirin,        strength_value: 75,  strength_unit_ucum: mg}
+- {product_id: prd.synamox-500,    ingredient_id: ing.amoxicillin,    strength_value: 500, strength_unit_ucum: mg}
+- {product_id: prd.syncefalex-500, ingredient_id: ing.cefalexin,      strength_value: 500, strength_unit_ucum: mg}
+- {product_id: prd.synclar-500,    ingredient_id: ing.clarithromycin, strength_value: 500, strength_unit_ucum: mg}
+- {product_id: prd.synformin-500,  ingredient_id: ing.metformin,      strength_value: 500, strength_unit_ucum: mg}
+- {product_id: prd.synmet-g1,      ingredient_id: ing.metformin,      strength_value: 500, strength_unit_ucum: mg}
+- {product_id: prd.synmet-g1,      ingredient_id: ing.glimepiride,    strength_value: 1,   strength_unit_ucum: mg}
+- {product_id: prd.synpril-10,     ingredient_id: ing.lisinopril,     strength_value: 10,  strength_unit_ucum: mg}
+- {product_id: prd.synlactone-25,  ingredient_id: ing.spironolactone, strength_value: 25,  strength_unit_ucum: mg}
+- {product_id: prd.synvastin-20,   ingredient_id: ing.simvastatin,    strength_value: 20,  strength_unit_ucum: mg}
+- {product_id: prd.synthamol-susp, ingredient_id: ing.paracetamol,    strength_value: 250, strength_unit_ucum: mg/5.mL}

@@ -1,0 +1,20 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        entry: uv run ruff check --fix
+        language: system
+        types: [python]
+      - id: mypy
+        name: mypy --strict
+        entry: uv run mypy .
+        language: system
+        pass_filenames: false
+        types: [python]
+      - id: kb-schema
+        name: KB schema drift
+        entry: uv run som-kb schema --check
+        language: system
+        pass_filenames: false
+        files: ^knowledge_base/

@@ -1,0 +1,9 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. logic_json shapes are provisional. Phase 6 fixes the
+# per-set JSON Schema (knowledge_base/rules/schemas/criteria_logic.schema.json).
+- {id: crit.syn.beers.0001, criteria_set: beers2023, severity: moderate, citation: "SYNTHETIC-FIXTURE#beers-0001", logic_json: {type: ingredient_in_older_adult, ingredient_ids: [ing.chlorphenamine]}}
+- {id: crit.syn.stopp.0001, criteria_set: stopp_v3,  severity: moderate, citation: "SYNTHETIC-FIXTURE#stopp-0001", logic_json: {type: duplicate_class, atc_level4: A02BC}}
+- {id: crit.syn.start.0001, criteria_set: start_v3,  severity: minor,    citation: "SYNTHETIC-FIXTURE#start-0001", logic_json: {type: placeholder}}
+- {id: crit.syn.acb.0001,   criteria_set: acb,       severity: minor,    citation: "SYNTHETIC-FIXTURE#acb-0001",   logic_json: {type: ingredient_score, ingredient_id: ing.chlorphenamine, score: 3}}
+- {id: crit.syn.qt.0001,    criteria_set: qt,        severity: moderate, citation: "SYNTHETIC-FIXTURE#qt-0001",    logic_json: {type: qt_category, ingredient_id: ing.clarithromycin, category: known_risk}}
+- {id: crit.syn.aware.0001, criteria_set: aware,     severity: minor,    citation: "SYNTHETIC-FIXTURE#aware-0001", logic_json: {type: aware_category, ingredient_id: ing.amoxicillin, category: access}}
+- {id: crit.syn.aware.0002, criteria_set: aware,     severity: minor,    citation: "SYNTHETIC-FIXTURE#aware-0002", logic_json: {type: aware_category, ingredient_id: ing.clarithromycin, category: watch}}

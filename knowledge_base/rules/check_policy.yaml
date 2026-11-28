@@ -1,0 +1,48 @@
+# Rule-engine check policy. Hashed into every check result (reproducibility).
+# TODO(clinical-review): EVERY severity, window, age band and code list below is an
+# engineering default derived from the specification and has NOT been signed off by a
+# pharmacist. `clinically_reviewed: false` stays until a named reviewer signs.
+version: "0.2.0"
+label: "Default check policy — unreviewed engineering defaults"
+
+# Which reconciliation labels count as "current" medicines for C01/C02/C03/C05/C07.
+current_activity_labels: [draft, confirmed_active, likely_active, unknown]
+
+age_bands:
+  adult_from:       {value: 18, unit: a, source_ref: "TODO(clinical-review): adult boundary for KB dose-limit age groups"}
+  older_adult_from: {value: 65, unit: a, source_ref: "prompt.md §C08 (age ≥ 65)"}
+
+duplication:
+  same_ingredient_severity: major
+  same_atc4_severity: moderate
+  allowed_atc4_classes: []        # e.g. intentional multi-member regimens; none by default
+  allowed_ingredient_pairs: []
+  source_ref: "policy:duplication (prompt.md §C01) TODO(clinical-review)"
+
+interaction:
+  include_intra_product_pairs: false
+
+allergy:
+  direct_match_severity: contraindicated
+  class_primary_severity: contraindicated
+  class_cross_severity: moderate   # spec §C03: cross-sensitivity is a warning, not a contraindication
+  ignored_verification: [refuted, entered-in-error]
+  active_clinical_statuses: [active]
+  source_ref: "policy:allergy (prompt.md §C03) TODO(clinical-review)"
+
+renal:
+  # LOINC: 2160-0 Creatinine [Mass/volume] in Serum or Plasma; 14682-9 Creatinine [Moles/volume] in Serum or Plasma.
+  creatinine_loinc: ["2160-0", "14682-9"]
+  # LOINC: 29463-7 Body weight; 3141-9 Body weight Measured.
+  weight_loinc: ["29463-7", "3141-9"]
+  creatinine_max_age: {value: 90, unit: d, source_ref: "prompt.md §C05 (default 90 days)"}
+  weight_max_age:     {value: 180, unit: d, source_ref: "TODO(clinical-review): weight look-back for Cockcroft-Gault"}
+  action_severity: {avoid: major, reduce: moderate, monitor: minor}
+  accepted_observation_status: [final, amended, corrected]
+  source_ref: "policy:renal (prompt.md §C05) TODO(clinical-review)"
+
+dose:
+  single_dose_severity: major
+  daily_dose_severity: major
+  cumulative_daily_severity: major
+  source_ref: "policy:dose (prompt.md §C07) TODO(clinical-review)"

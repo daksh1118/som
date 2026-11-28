@@ -1,0 +1,18 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. snomed_substance_id values are SYN-* placeholders.
+- {id: ing.paracetamol,    snomed_substance_id: SYN-SUB-0001, atc_code: N02BE01, name: paracetamol, synonyms: [acetaminophen]}
+- {id: ing.ibuprofen,      snomed_substance_id: SYN-SUB-0002, atc_code: M01AE01, name: ibuprofen}
+- {id: ing.naproxen,       snomed_substance_id: SYN-SUB-0003, atc_code: M01AE02, name: naproxen}
+- {id: ing.omeprazole,     snomed_substance_id: SYN-SUB-0004, atc_code: A02BC01, name: omeprazole}
+- {id: ing.pantoprazole,   snomed_substance_id: SYN-SUB-0005, atc_code: A02BC02, name: pantoprazole}
+- {id: ing.warfarin,       snomed_substance_id: SYN-SUB-0006, atc_code: B01AA03, name: warfarin}
+- {id: ing.aspirin,        snomed_substance_id: SYN-SUB-0007, atc_code: B01AC06, name: aspirin, synonyms: [acetylsalicylic acid]}
+- {id: ing.amoxicillin,    snomed_substance_id: SYN-SUB-0008, atc_code: J01CA04, name: amoxicillin}
+- {id: ing.cefalexin,      snomed_substance_id: SYN-SUB-0009, atc_code: J01DB01, name: cefalexin, synonyms: [cephalexin]}
+- {id: ing.clarithromycin, snomed_substance_id: SYN-SUB-0010, atc_code: J01FA09, name: clarithromycin}
+- {id: ing.metformin,      snomed_substance_id: SYN-SUB-0011, atc_code: A10BA02, name: metformin}
+- {id: ing.glimepiride,    snomed_substance_id: SYN-SUB-0012, atc_code: A10BB12, name: glimepiride}
+- {id: ing.lisinopril,     snomed_substance_id: SYN-SUB-0013, atc_code: C09AA03, name: lisinopril}
+- {id: ing.spironolactone, snomed_substance_id: SYN-SUB-0014, atc_code: C03DA01, name: spironolactone}
+- {id: ing.simvastatin,    snomed_substance_id: SYN-SUB-0015, atc_code: C10AA01, name: simvastatin}
+- {id: ing.chlorphenamine, snomed_substance_id: SYN-SUB-0016, atc_code: R06AB04, name: chlorphenamine, synonyms: [chlorpheniramine]}
+- {id: ing.phenylephrine,  snomed_substance_id: SYN-SUB-0017, atc_code: R01BA03, name: phenylephrine}
