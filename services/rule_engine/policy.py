@@ -10,6 +10,7 @@ Every value in the default policy is TODO(clinical-review).
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 from pathlib import Path
 from typing import Annotated
@@ -23,7 +24,9 @@ from services.common.errors import KBIntegrityError
 from services.common.hashing import content_hash
 from services.rule_engine.inputs import ActivityLabel, AllergyVerification
 
-DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[2] / "knowledge_base" / "rules" / "check_policy.yaml"
+_RULES_DIR = Path(__file__).resolve().parents[2] / "knowledge_base" / "rules"
+DEFAULT_POLICY_PATH = _RULES_DIR / "check_policy.yaml"
+POLICY_SCHEMA_PATH = _RULES_DIR / "schemas" / "check_policy.schema.json"
 
 Atc4 = Annotated[str, StringConstraints(pattern=r"^[A-Z]\d{2}[A-Z]{2}$")]
 
@@ -134,3 +137,12 @@ def threshold_days(t: ConfiguredThreshold) -> Decimal:
     if t.unit != "d":
         raise KBIntegrityError("Threshold must be in days", [t.source_ref])
     return t.value
+
+
+def render_policy_schema() -> str:
+    """Deterministic JSON Schema text for the policy file (generated from :class:`CheckPolicy`)."""
+    schema = CheckPolicy.model_json_schema()
+    schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    schema["$id"] = "https://som.health/schemas/check_policy.schema.json"
+    schema["description"] = "Generated from services/rule_engine/policy.py — regenerate with: som-kb schema --write"
+    return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n"

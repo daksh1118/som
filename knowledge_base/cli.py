@@ -4,7 +4,8 @@ Commands:
     validate <dir>                 validate a bundle and print its checksum + row counts
     schema [--write|--check]       print, write or drift-check the generated JSON Schema
     import <dir> --user ID         import a bundle as a draft release (DB)
-    activate <release-id> --user   activate a draft (pharmacist; runs activation gates)
+    activate <release-id> --user   activate a draft (pharmacist; golden suite gate is mandatory)
+    retire <release-id> --user     retire a draft or active release
     list                           list releases (DB)
 
 The DB commands take identity from ``--user`` and ``--roles`` here for operator use.
@@ -49,17 +50,20 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 
 def _cmd_schema(args: argparse.Namespace) -> int:
-    rendered = render_bundle_schema()
+    from services.rule_engine.policy import POLICY_SCHEMA_PATH, render_policy_schema  # noqa: PLC0415
+
+    schemas = ((BUNDLE_SCHEMA_PATH, render_bundle_schema()), (POLICY_SCHEMA_PATH, render_policy_schema()))
     if args.write:
-        BUNDLE_SCHEMA_PATH.write_text(rendered, encoding="utf-8")
+        for path, rendered in schemas:
+            path.write_text(rendered, encoding="utf-8")
         return 0
     if args.check:
-        current = BUNDLE_SCHEMA_PATH.read_text(encoding="utf-8") if BUNDLE_SCHEMA_PATH.exists() else ""
-        if current != rendered:
-            print("kb_bundle.schema.json is out of date; run: som-kb schema --write", file=sys.stderr)  # noqa: T201
+        stale = [p.name for p, r in schemas if (p.read_text(encoding="utf-8") if p.exists() else "") != r]
+        if stale:
+            print(f"{', '.join(stale)} out of date; run: som-kb schema --write", file=sys.stderr)  # noqa: T201
             return 1
         return 0
-    sys.stdout.write(rendered)
+    sys.stdout.write(schemas[0][1])
     return 0
 
 
@@ -75,9 +79,18 @@ async def _db_command(args: argparse.Namespace) -> int:
                 rid = await repo.import_bundle(session, bundle, _principal(args))
                 print(json.dumps({"release_id": str(rid), "status": "draft", "checksum": bundle.checksum}))  # noqa: T201
             elif args.command == "activate":
-                # Phase 1 has no gates; Phase 2 registers the golden clinical suite here.
-                results = await repo.activate(session, uuid.UUID(args.release_id), _principal(args), gates=[])
-                print(json.dumps({"activated": args.release_id, "gates": [r.gate for r in results]}))  # noqa: T201
+                # The golden clinical suite is a mandatory activation gate (no flag disables it).
+                from services.rule_engine.golden import GoldenSuiteGate  # noqa: PLC0415 (heavy import)
+                from services.rule_engine.policy import load_policy  # noqa: PLC0415
+
+                gate = GoldenSuiteGate(settings.kb.golden_suite_dir, load_policy(),
+                                       settings.kb.golden_min_cases_per_check)
+                results = await repo.activate(session, uuid.UUID(args.release_id), _principal(args), gates=[gate])
+                print(json.dumps({"activated": args.release_id,  # noqa: T201
+                                  "gates": [{"gate": r.gate, "detail": r.detail} for r in results]}))
+            elif args.command == "retire":
+                await repo.retire(session, uuid.UUID(args.release_id), _principal(args))
+                print(json.dumps({"retired": args.release_id}))  # noqa: T201
             elif args.command == "list":
                 for r in await repo.list_releases(session):
                     print(f"{r.id}  {r.version:<16} {r.status.value:<8} synthetic={r.synthetic}  {r.checksum[:12]}")  # noqa: T201
@@ -98,11 +111,11 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--write", action="store_true")
     g.add_argument("--check", action="store_true")
 
-    for name in ("import", "activate"):
+    for name in ("import", "activate", "retire"):
         p = sub.add_parser(name)
         p.add_argument("path" if name == "import" else "release_id")
         p.add_argument("--user", required=True)
-        p.add_argument("--roles", default="admin" if name == "import" else "pharmacist")
+        p.add_argument("--roles", default="pharmacist" if name == "activate" else "admin")
     sub.add_parser("list")
     return parser
 

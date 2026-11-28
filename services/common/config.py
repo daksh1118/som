@@ -54,26 +54,22 @@ def _t(value: str, unit: str, source: str) -> ConfiguredThreshold:
 
 
 class ClinicalThresholds(BaseModel):
-    """Configuration-level thresholds named in the specification.
+    """Thresholds used *outside* the rule engine (input preparation, alert handling).
 
-    Every value is TODO(clinical-review): defaults mirror the specification text and have
-    not been signed off by a pharmacist for any deployment.
+    Thresholds that change a check result live in the versioned, checksummed check
+    policy (``knowledge_base/rules/check_policy.yaml``) instead, so that every result stays
+    reproducible. Every value here is TODO(clinical-review).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    creatinine_max_age: ConfiguredThreshold = _t("90", "d", f"{SPEC_REF} §C05")
     dispense_grace_period: ConfiguredThreshold = _t("30", "d", f"{SPEC_REF} §S5")
     normaliser_min_confidence: ConfiguredThreshold = _t("0.85", "1", f"{SPEC_REF} §S4")
+    normaliser_ambiguity_margin: ConfiguredThreshold = _t(
+        "0.05", "1", "ADR-0005: runner-up within margin forces clinician selection; TODO(clinical-review)")
     override_suppression_window: ConfiguredThreshold = _t("30", "d", f"{SPEC_REF} §S7 (N days; TODO(clinical-review))")
-    acb_flag_score: ConfiguredThreshold = _t("3", "1", f"{SPEC_REF} §C09")
-    qt_drug_count_flag: ConfiguredThreshold = _t("2", "1", f"{SPEC_REF} §C10")
-    polypharmacy_count: ConfiguredThreshold = _t("5", "1", f"{SPEC_REF} §C14")
-    hyperpolypharmacy_count: ConfiguredThreshold = _t("10", "1", f"{SPEC_REF} §C14")
-    older_adult_age: ConfiguredThreshold = _t("65", "a", f"{SPEC_REF} §C08")
     very_old_age_modifier: ConfiguredThreshold = _t("80", "a", f"{SPEC_REF} §S7")
     low_egfr_modifier: ConfiguredThreshold = _t("30", "mL/min/{1.73_m2}", f"{SPEC_REF} §S7")
-    adult_age: ConfiguredThreshold = _t("18", "a", "TODO(clinical-review): age-group boundary for dose limits")
 
 
 class DatabaseSettings(BaseModel):
@@ -91,6 +87,10 @@ class KBSettings(BaseModel):
     """Knowledge-base loading settings."""
 
     model_config = ConfigDict(frozen=True)
+
+    #: Golden suite run as a mandatory activation gate (deployment provides the suite for its KB source).
+    golden_suite_dir: Path = _REPO_ROOT / "tests" / "golden"
+    golden_min_cases_per_check: int = Field(default=20, ge=1)
 
     # "database": load the active release from PostgreSQL (production path).
     # "directory": load a bundle from disk (development / tests only).
@@ -136,7 +136,6 @@ class Settings(BaseSettings):
     )
 
     environment: Environment = Environment.LOCAL
-    engine_version: str = "0.1.0"
     database: DatabaseSettings = DatabaseSettings()
     kb: KBSettings = KBSettings()
     telemetry: TelemetrySettings = TelemetrySettings()

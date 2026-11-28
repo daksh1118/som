@@ -13,7 +13,7 @@
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Repo scaffold, CI, common libs, KB schema, synthetic fixtures, release loader | **done** |
-| 2 | Normaliser + rule engine (C01, C02, C03, C05, C07) + golden/property tests | pending |
+| 2 | Normaliser + rule engine (C01, C02, C03, C05, C07) + golden/property tests | **done** |
 | 3 | FHIR context, reconciliation, `/v1/checks`, persistence, audit chain | pending |
 | 4 | CDS Hooks, prioritisation/tiering, clinician actions, override analytics | pending |
 | 5 | LLM gateway | pending |
@@ -26,7 +26,8 @@
 ```bash
 uv sync                                   # Python 3.12, exact versions from uv.lock
 uv run som-kb validate knowledge_base/fixtures/synthetic_v1
-uv run pytest                             # unit + property tests
+uv run pytest                             # unit + property + golden tests
+uv run pytest -m perf -p no:cov -s        # latency budgets (uninstrumented)
 uv run ruff check . && uv run mypy .
 
 # Integration tests against PostgreSQL 16
@@ -52,5 +53,6 @@ bundle on disk ──validate──▶ import (draft, checksummed) ──gates +
 * The checksum is SHA-256 over the canonical JSON of the bundle, and it is re-verified on every load.
 * At most one release is `active`. Agent pods poll for activation and hot-swap the
   in-memory index atomically.
-* Activation needs a user with the `pharmacist` role who is not the importer, plus all
-  activation gates (the golden suite from Phase 2) passing.
+* Activation needs a user with the `pharmacist` role who is not the importer, and the
+  golden clinical suite (`tests/golden`, ≥ 20 cases per implemented check) has to pass
+  against the candidate release.

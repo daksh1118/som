@@ -24,6 +24,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from knowledge_base.memory import InMemoryKB
+from services.common.config import ClinicalThresholds
 from services.normalizer.models import (
     Candidate,
     Component,
@@ -48,6 +49,12 @@ class NormaliserConfig:
     candidate_limit: int = 5
     candidate_min_score: Decimal = Decimal("0.3")
     form_prefixes: tuple[str, ...] = DEFAULT_FORM_PREFIXES
+
+    @classmethod
+    def from_thresholds(cls, thresholds: ClinicalThresholds) -> NormaliserConfig:
+        """Take the confidence threshold and ambiguity margin from service configuration."""
+        return cls(min_confidence=thresholds.normaliser_min_confidence.value,
+                   ambiguity_margin=thresholds.normaliser_ambiguity_margin.value)
 
 
 def _base(q: Quantity) -> Quantity | None:
@@ -200,5 +207,6 @@ class Normaliser:
         if top.product_id is not None:
             return self._product_result(top.product_id, ResolutionMethod.FUZZY, top.score,
                                         tuple(notes), tuple(cands))
-        assert top.ingredient_id is not None  # noqa: S101 (candidate is product xor ingredient)
+        if top.ingredient_id is None:  # pragma: no cover - a candidate is a product xor an ingredient
+            raise ValueError("candidate without product or ingredient")
         return self._ingredient_result(top.ingredient_id, ResolutionMethod.FUZZY, top.score, strength, notes)

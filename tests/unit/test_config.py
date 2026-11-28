@@ -27,11 +27,9 @@ def test_every_threshold_has_provenance_and_is_unreviewed_by_default() -> None:
 
 def test_spec_default_values() -> None:
     t = ClinicalThresholds()
-    assert str(t.creatinine_max_age.value) == "90"
     assert str(t.dispense_grace_period.value) == "30"
     assert str(t.normaliser_min_confidence.value) == "0.85"
-    assert str(t.acb_flag_score.value) == "3"
-    assert (str(t.polypharmacy_count.value), str(t.hyperpolypharmacy_count.value)) == ("5", "10")
+    assert str(t.normaliser_ambiguity_margin.value) == "0.05"
 
 
 def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:

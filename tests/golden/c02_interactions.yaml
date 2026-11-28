@@ -1,0 +1,295 @@
+# SYNTHETIC — NOT FOR CLINICAL USE.
+suite: C02
+kb_source: "SOM synthetic fixture"
+cases:
+  - id: C02-001
+    title: Warfarin + aspirin (major)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive]
+    meds:
+      - {id: m1, text: Synfarin 5, label: confirmed_active}
+      - {id: m2, text: Synaspirin 75}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m2], severity: major}]
+
+  - id: C02-002
+    title: Order of medicines does not matter (aspirin listed first)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, symmetry]
+    meds:
+      - {id: m1, text: Synaspirin 75, label: confirmed_active}
+      - {id: m2, text: Synfarin 5}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m2], severity: major}]
+
+  - id: C02-003
+    title: Clarithromycin + simvastatin (contraindicated)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive]
+    meds:
+      - {id: m1, text: Synvastin 20, label: confirmed_active}
+      - {id: m2, text: Synclar 500}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.clarithromycin, ing.simvastatin], meds: [m1, m2], severity: contraindicated}]
+
+  - id: C02-004
+    title: Ibuprofen + lisinopril (moderate)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive]
+    meds:
+      - {id: m1, text: Synpril 10, label: confirmed_active}
+      - {id: m2, text: Synbrufen 400}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.ibuprofen, ing.lisinopril], meds: [m1, m2], severity: moderate}]
+
+  - id: C02-005
+    title: Omeprazole + paracetamol (minor)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive]
+    meds:
+      - {id: m1, text: Synprazole 20, label: confirmed_active}
+      - {id: m2, text: Synthamol 500}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.omeprazole, ing.paracetamol], meds: [m1, m2], severity: minor}]
+
+  - id: C02-006
+    title: No KB interaction between paracetamol and metformin
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [negative]
+    meds:
+      - {id: m1, text: Synformin 500, label: confirmed_active}
+      - {id: m2, text: Synthamol 500}
+    expect: {status: performed}
+
+  - id: C02-007
+    title: Warfarin with two interacting drafts gives two findings
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, multiple]
+    meds:
+      - {id: m1, text: Synfarin 5, label: confirmed_active}
+      - {id: m2, text: Synbrufen 400}
+      - {id: m3, text: Synaspirin 75}
+    expect:
+      status: performed
+      findings:
+        - {kind: ddi, ingredients: [ing.ibuprofen, ing.warfarin], meds: [m1, m2], severity: major}
+        - {kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m3], severity: major}
+
+  - id: C02-008
+    title: Interaction with an ingredient inside an FDC (paracetamol in cold tablet)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, fdc]
+    meds:
+      - {id: m1, text: Synprazole 20, label: confirmed_active}
+      - {id: m2, text: Synthocold}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.omeprazole, ing.paracetamol], meds: [m1, m2], severity: minor}]
+
+  - id: C02-009
+    title: Glimepiride inside metformin FDC + clarithromycin
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, fdc]
+    meds:
+      - {id: m1, text: Synmet-G1, label: confirmed_active}
+      - {id: m2, text: Synclar 500}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.clarithromycin, ing.glimepiride], meds: [m1, m2], severity: moderate}]
+
+  - id: C02-010
+    title: A single FDC alone produces no interaction finding
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [negative, fdc]
+    meds:
+      - {id: m1, text: Synmet-G1}
+    expect: {status: performed}
+
+  - id: C02-011
+    title: Historical warfarin does not interact with a new aspirin
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [negative, reconciliation]
+    meds:
+      - {id: m1, text: Synfarin 5, label: historical}
+      - {id: m2, text: Synaspirin 75}
+    expect: {status: performed}
+
+  - id: C02-012
+    title: Likely-active warfarin (dispensed, not prescribed here)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, reconciliation]
+    meds:
+      - {id: m1, text: Synfarin 5, label: likely_active}
+      - {id: m2, text: Synaspirin 75}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m2], severity: major}]
+
+  - id: C02-013
+    title: Unknown-status warfarin is still checked
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, reconciliation]
+    meds:
+      - {id: m1, text: Synfarin 5, label: unknown}
+      - {id: m2, text: Synaspirin 75}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m2], severity: major}]
+
+  - id: C02-014
+    title: Interaction found but another medicine unmapped (PARTIAL)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, missing-data]
+    meds:
+      - {id: m1, text: Synfarin 5, label: confirmed_active}
+      - {id: m2, text: Synaspirin 75}
+      - {id: m3, text: Qwertyx Forte, expect_resolution: unresolved}
+    expect:
+      status: partial
+      reasons_contain: ["m3"]
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m2], severity: major}]
+
+  - id: C02-015
+    title: ACE inhibitor + potassium-sparing diuretic (major)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive]
+    meds:
+      - {id: m1, text: Synpril 10, label: confirmed_active}
+      - {id: m2, text: Synlactone 25}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.lisinopril, ing.spironolactone], meds: [m1, m2], severity: major}]
+
+  - id: C02-016
+    title: Clarithromycin interacts with both warfarin and simvastatin
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, multiple]
+    meds:
+      - {id: m1, text: Synfarin 5, label: confirmed_active}
+      - {id: m2, text: Synvastin 20, label: confirmed_active}
+      - {id: m3, text: Synclar 500}
+    expect:
+      status: performed
+      findings:
+        - {kind: ddi, ingredients: [ing.clarithromycin, ing.warfarin], meds: [m1, m3], severity: major}
+        - {kind: ddi, ingredients: [ing.clarithromycin, ing.simvastatin], meds: [m2, m3], severity: contraindicated}
+
+  - id: C02-017
+    title: Renewed warfarin order — superseded record is not double-counted
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, renewal]
+    meds:
+      - {id: m1, text: Synfarin 5, label: confirmed_active}
+      - {id: m2, text: Synfarin 5, replaces: m1}
+      - {id: m3, text: Synaspirin 75, label: confirmed_active}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m2, m3], severity: major}]
+
+  - id: C02-018
+    title: Same ingredient twice is duplication, not an interaction
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [negative]
+    meds:
+      - {id: m1, text: Synfarin 5, label: confirmed_active}
+      - {id: m2, text: Synfarin 5}
+    expect: {status: performed}
+
+  - id: C02-019
+    title: FHIR down — only drafts checked; interaction between drafts still shown
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [degradation]
+    patient: {history_available: false}
+    meds:
+      - {id: m1, text: Synfarin 5}
+      - {id: m2, text: Synaspirin 75}
+    expect:
+      status: partial
+      reasons_contain: ["Patient history unavailable"]
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m2], severity: major}]
+
+  - id: C02-020
+    title: Generic-name orders interact
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, generic]
+    meds:
+      - {id: m1, text: Warfarin 5 mg, label: confirmed_active}
+      - {id: m2, text: Aspirin 75 mg}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m2], severity: major}]
+
+  - id: C02-021
+    title: Substance coded by SNOMED id
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, coded]
+    meds:
+      - {id: m1, code: SYN-SUB-0006, label: confirmed_active}
+      - {id: m2, text: Synaspirin 75}
+    expect:
+      status: performed
+      findings: [{kind: ddi, ingredients: [ing.aspirin, ing.warfarin], meds: [m1, m2], severity: major}]
+
+  - id: C02-022
+    title: NSAID + ACE inhibitor + spironolactone (two interactions)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C02
+    tags: [positive, multiple, elderly]
+    patient: {age: 78, sex: male}
+    meds:
+      - {id: m1, text: Synpril 10, label: confirmed_active}
+      - {id: m2, text: Synlactone 25, label: confirmed_active}
+      - {id: m3, text: Synbrufen 400}
+    expect:
+      status: performed
+      findings:
+        - {kind: ddi, ingredients: [ing.lisinopril, ing.spironolactone], meds: [m1, m2], severity: major}
+        - {kind: ddi, ingredients: [ing.ibuprofen, ing.lisinopril], meds: [m1, m3], severity: moderate}

@@ -1,0 +1,306 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Expected results encode engine behaviour over the
+# synthetic fixture KB; every case awaits pharmacist review.
+suite: C01
+kb_source: "SOM synthetic fixture"
+cases:
+  - id: C01-001
+    title: Paracetamol in plain tablet and in cold FDC
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, fdc]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active}
+      - {id: m2, text: Synthocold}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_ingredient, ingredients: [ing.paracetamol], meds: [m1, m2], severity: major}]
+
+  - id: C01-002
+    title: Two proton-pump inhibitors (same ATC level 4)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, class]
+    meds:
+      - {id: m1, text: Synprazole 20, label: confirmed_active}
+      - {id: m2, text: Synpanto 40}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_class, ingredients: [ing.omeprazole, ing.pantoprazole], meds: [m1, m2], severity: moderate}]
+
+  - id: C01-003
+    title: Two propionic-acid NSAIDs
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, class]
+    meds:
+      - {id: m1, text: Synbrufen 400, label: confirmed_active}
+      - {id: m2, text: Synaprox 250}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_class, ingredients: [ing.ibuprofen, ing.naproxen], meds: [m1, m2], severity: moderate}]
+
+  - id: C01-004
+    title: Same product active and drafted again (not marked as renewal)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active}
+      - {id: m2, text: Synthamol 500}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_ingredient, ingredients: [ing.paracetamol], meds: [m1, m2], severity: major}]
+
+  - id: C01-005
+    title: Unrelated medicines
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [negative]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active}
+      - {id: m2, text: Synfarin 5}
+    expect: {status: performed}
+
+  - id: C01-006
+    title: Draft renews the active order (replaces) — not a duplicate
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [negative, renewal]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active}
+      - {id: m2, text: Synthamol 500, replaces: m1}
+    expect: {status: performed}
+
+  - id: C01-007
+    title: Historical PPI does not duplicate a new PPI
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [negative, reconciliation]
+    meds:
+      - {id: m1, text: Synprazole 20, label: historical}
+      - {id: m2, text: Synpanto 40}
+    expect: {status: performed}
+
+  - id: C01-008
+    title: Medicine with unknown activity status is included
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, reconciliation]
+    meds:
+      - {id: m1, text: Synprazole 20, label: unknown}
+      - {id: m2, text: Synpanto 40}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_class, ingredients: [ing.omeprazole, ing.pantoprazole], meds: [m1, m2], severity: moderate}]
+
+  - id: C01-009
+    title: Likely-active FDC and drafted plain paracetamol
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, fdc, reconciliation]
+    meds:
+      - {id: m1, text: Synthocold, label: likely_active}
+      - {id: m2, text: Synthamol 500}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_ingredient, ingredients: [ing.paracetamol], meds: [m1, m2], severity: major}]
+
+  - id: C01-010
+    title: Paracetamol in three products produces one finding listing all three
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, fdc]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active}
+      - {id: m2, text: Synthocold, label: confirmed_active}
+      - {id: m3, text: Synthamol Suspension}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_ingredient, ingredients: [ing.paracetamol], meds: [m1, m2, m3], severity: major}]
+
+  - id: C01-011
+    title: A single FDC never duplicates itself
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [negative, fdc]
+    meds:
+      - {id: m1, text: Synthocold}
+    expect: {status: performed}
+
+  - id: C01-012
+    title: Metformin in FDC and plain metformin
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, fdc]
+    meds:
+      - {id: m1, text: Synmet-G1, label: confirmed_active}
+      - {id: m2, text: Synformin 500}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_ingredient, ingredients: [ing.metformin], meds: [m1, m2], severity: major}]
+
+  - id: C01-013
+    title: Metformin–glimepiride FDC alone (different classes, one product)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [negative, fdc]
+    meds:
+      - {id: m1, text: Synmet-G1}
+    expect: {status: performed}
+
+  - id: C01-014
+    title: Duplication still found when another medicine is unmapped (PARTIAL)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, missing-data]
+    meds:
+      - {id: m1, text: Synprazole 20, label: confirmed_active}
+      - {id: m2, text: Synpanto 40}
+      - {id: m3, text: Qwertyx Forte, expect_resolution: unresolved}
+    expect:
+      status: partial
+      reasons_contain: ["not mapped to the knowledge base"]
+      findings: [{kind: duplicate_class, ingredients: [ing.omeprazole, ing.pantoprazole], meds: [m1, m2], severity: moderate}]
+
+  - id: C01-015
+    title: Only an unmapped medicine — never "no duplication"
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [missing-data]
+    meds:
+      - {id: m1, text: Qwertyx Forte, expect_resolution: unresolved}
+    expect:
+      status: partial
+      reasons_contain: ["m1"]
+
+  - id: C01-016
+    title: Generic paracetamol order duplicates an active brand
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, generic]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active}
+      - {id: m2, text: Paracetamol 650 mg, expect_resolution: resolved}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_ingredient, ingredients: [ing.paracetamol], meds: [m1, m2], severity: major}]
+
+  - id: C01-017
+    title: Patient history unavailable — drafts checked, result PARTIAL
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [degradation]
+    patient: {history_available: false}
+    meds:
+      - {id: m1, text: Synthamol 500}
+    expect:
+      status: partial
+      reasons_contain: ["Patient history unavailable"]
+
+  - id: C01-018
+    title: Aspirin and ibuprofen are different ATC level-4 classes
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [negative, class]
+    meds:
+      - {id: m1, text: Synaspirin 75, label: confirmed_active}
+      - {id: m2, text: Synbrufen 400}
+    expect: {status: performed}
+
+  - id: C01-019
+    title: Same-ingredient and same-class duplication together
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, class]
+    meds:
+      - {id: m1, text: Synbrufen 400, label: confirmed_active}
+      - {id: m2, text: Synbrufen 400}
+      - {id: m3, text: Synaprox 250, label: likely_active}
+    expect:
+      status: performed
+      findings:
+        - {kind: duplicate_ingredient, ingredients: [ing.ibuprofen], meds: [m1, m2], severity: major}
+        - {kind: duplicate_class, ingredients: [ing.ibuprofen, ing.naproxen], meds: [m1, m2, m3], severity: moderate}
+
+  - id: C01-020
+    title: Product identified by SNOMED code duplicates a class member
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, coded]
+    meds:
+      - {id: m1, code: SYN-PRD-0005, label: confirmed_active}
+      - {id: m2, text: Synpanto 40}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_class, ingredients: [ing.omeprazole, ing.pantoprazole], meds: [m1, m2], severity: moderate}]
+
+  - id: C01-021
+    title: Low-confidence brand match awaits clinician selection and is not assumed
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [missing-data, normaliser]
+    meds:
+      - {id: m1, text: Synprazol 20, expect_resolution: needs_clinician_selection}
+      - {id: m2, text: Synpanto 40}
+    expect:
+      status: partial
+      reasons_contain: ["m1"]
+
+  - id: C01-022
+    title: Generic omeprazole duplicates omeprazole brand
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, generic]
+    meds:
+      - {id: m1, text: Synprazole 20, label: confirmed_active}
+      - {id: m2, text: Omeprazole 20 mg}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_ingredient, ingredients: [ing.omeprazole], meds: [m1, m2], severity: major}]
+
+  - id: C01-023
+    title: Two historical copies are not current duplication
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [negative, reconciliation]
+    meds:
+      - {id: m1, text: Synthamol 500, label: historical}
+      - {id: m2, text: Synthamol 500, label: historical}
+    expect: {status: performed}
+
+  - id: C01-024
+    title: Older adult — duplication logic independent of age
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C01
+    tags: [positive, elderly]
+    patient: {age: 82, sex: male}
+    meds:
+      - {id: m1, text: Synthocold, label: confirmed_active}
+      - {id: m2, text: Synthamol Suspension}
+    expect:
+      status: performed
+      findings: [{kind: duplicate_ingredient, ingredients: [ing.paracetamol], meds: [m1, m2], severity: major}]

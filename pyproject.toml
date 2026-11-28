@@ -66,7 +66,7 @@ select = [
     "SIM", "RET", "PTH", "ERA", "PL", "RUF", "ANN", "ASYNC", "TRY", "PERF",
 ]
 ignore = [
-    "PLR0913",  # explicit keyword-heavy constructors are intentional for clinical records
+    "PLR0913", "PLR0917",  # explicit argument-heavy builders are intentional for clinical records
     "TRY003",   # long messages in domain errors are fine (they never carry PHI)
     "PLR2004",  # tests compare to literals
     "PLR0911",  # early-return dispatchers are clearer than nested conditionals
@@ -75,7 +75,7 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "ANN", "PLR2004", "S105", "S106"]
+"tests/**" = ["S101", "ANN", "PLR2004", "S105", "S106", "N817", "E501"]
 "migrations/**" = ["ERA001", "E501"]
 
 [tool.ruff.lint.pydocstyle]
@@ -107,6 +107,7 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers --strict-config"
 markers = [
     "integration: needs external services (PostgreSQL); skipped unless SOM_TEST_DATABASE_URL is set",
+    "perf: latency budgets; skipped under coverage, run uninstrumented in CI",
 ]
 filterwarnings = ["error::DeprecationWarning:services.*", "error::DeprecationWarning:knowledge_base.*"]
 

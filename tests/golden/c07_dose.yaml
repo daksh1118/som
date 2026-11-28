@@ -1,0 +1,298 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Limits used (fixture): paracetamol oral adult 1000/4000 mg,
+# older adult 1000/3000 mg; ibuprofen oral adult 800/2400 mg; metformin oral any-age 2000 mg/day;
+# glimepiride oral any-age 8 mg/day; chlorphenamine any-route adult 4/24 mg.
+suite: C07
+kb_source: "SOM synthetic fixture"
+cases:
+  - id: C07-001
+    title: Paracetamol exactly at both limits (1000 mg × 4/day) is not exceeded
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [negative, boundary]
+    meds: [{id: m1, text: Synthamol 500, dose: "2 {tablet}", timing: "4/d"}]
+    expect: {status: performed}
+
+  - id: C07-002
+    title: 1500 mg per dose, 3 times daily — single and daily limits exceeded
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive]
+    meds: [{id: m1, text: Synthamol 500, dose: "3 {tablet}", timing: "3/d"}]
+    expect:
+      status: performed
+      findings:
+        - {kind: dose_single, ingredients: [ing.paracetamol], meds: [m1], severity: major}
+        - {kind: dose_daily, ingredients: [ing.paracetamol], meds: [m1], severity: major}
+
+  - id: C07-003
+    title: 1000 mg five times daily — daily limit only
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive]
+    meds: [{id: m1, text: Synthamol 500, dose: "2 {tablet}", timing: "5/d"}]
+    expect:
+      status: performed
+      findings: [{kind: dose_daily, ingredients: [ing.paracetamol], meds: [m1], severity: major}]
+
+  - id: C07-004
+    title: Older adult — 4000 mg/day exceeds the older-adult limit
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, elderly]
+    patient: {age: 78, sex: male}
+    meds: [{id: m1, text: Synthamol 500, dose: "2 {tablet}", timing: "4/d"}]
+    expect:
+      status: performed
+      findings: [{kind: dose_daily, ingredients: [ing.paracetamol], meds: [m1], severity: major}]
+
+  - id: C07-005
+    title: Cumulative paracetamol across plain tablet and cold FDC (each within limits)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, fdc, cumulative]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active, dose: "1 {tablet}", timing: "4/d"}
+      - {id: m2, text: Synthocold, dose: "2 {tablet}", timing: "4/d"}
+    expect:
+      status: performed
+      findings: [{kind: dose_cumulative, ingredients: [ing.paracetamol], meds: [m1, m2], severity: major}]
+
+  - id: C07-006
+    title: Cumulative paracetamol within the limit
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [negative, fdc, cumulative]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active, dose: "1 {tablet}", timing: "3/d"}
+      - {id: m2, text: Synthocold, dose: "1 {tablet}", timing: "3/d"}
+    expect: {status: performed}
+
+  - id: C07-007
+    title: Suspension 10 mL (250 mg/5 mL) four times daily — within limits
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [negative, units]
+    meds: [{id: m1, text: Synthamol Suspension, dose: "10 mL", timing: "4/d"}]
+    expect: {status: performed}
+
+  - id: C07-008
+    title: Suspension 25 mL per dose (1250 mg) — single-dose limit
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, units]
+    meds: [{id: m1, text: Synthamol Suspension, dose: "25 mL", timing: "3/d"}]
+    expect:
+      status: performed
+      findings: [{kind: dose_single, ingredients: [ing.paracetamol], meds: [m1], severity: major}]
+
+  - id: C07-009
+    title: Generic order with mass dose 1500 mg twice daily
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, generic, units]
+    meds: [{id: m1, text: Paracetamol, dose: "1500 mg", timing: "2/d"}]
+    expect:
+      status: performed
+      findings: [{kind: dose_single, ingredients: [ing.paracetamol], meds: [m1], severity: major}]
+
+  - id: C07-010
+    title: Mass dose for an FDC cannot be split between ingredients — PARTIAL
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [missing-data, fdc]
+    meds: [{id: m1, text: Synthocold, dose: "650 mg", timing: "3/d"}]
+    expect:
+      status: partial
+      reasons_contain: ["mass dose given for a combination product"]
+
+  - id: C07-011
+    title: PRN with max 6 administrations/day — daily maximum exceeded
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, prn]
+    meds: [{id: m1, text: Synthamol 500, dose: "2 {tablet}", prn: true, max_per_day: 6}]
+    expect:
+      status: performed
+      findings: [{kind: dose_daily, ingredients: [ing.paracetamol], meds: [m1], severity: major}]
+
+  - id: C07-012
+    title: PRN without frequency or maximum — daily total unknown (PARTIAL)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [missing-data, prn]
+    meds: [{id: m1, text: Synthamol 500, dose: "1 {tablet}", prn: true}]
+    expect:
+      status: partial
+      reasons_contain: ["frequency unknown"]
+
+  - id: C07-013
+    title: Scheduled order without timing — PARTIAL
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [missing-data]
+    meds: [{id: m1, text: Synbrufen 400, dose: "1 {tablet}"}]
+    expect:
+      status: partial
+      reasons_contain: ["frequency unknown"]
+
+  - id: C07-014
+    title: No dose quantity — PARTIAL
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [missing-data]
+    meds: [{id: m1, text: Synbrufen 400, timing: "3/d"}]
+    expect:
+      status: partial
+      reasons_contain: ["no dose quantity"]
+
+  - id: C07-015
+    title: Age unknown — age-specific paracetamol limits not applied
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [missing-data]
+    patient: {age: null}
+    meds: [{id: m1, text: Synthamol 500, dose: "4 {tablet}", timing: "4/d"}]
+    expect:
+      status: partial
+      reasons_contain: ["age unknown"]
+
+  - id: C07-016
+    title: Child — KB has no paediatric paracetamol limit; adult limit NOT substituted
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [missing-data, paediatric]
+    patient: {age: 10}
+    meds: [{id: m1, text: Synthamol Suspension, dose: "10 mL", timing: "4/d"}]
+    expect:
+      status: partial
+      reasons_contain: ["none for route 'oral' / age group 'paediatric'"]
+
+  - id: C07-017
+    title: Intravenous route has no KB limit — reported, not assumed safe
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [missing-data, route]
+    meds: [{id: m1, text: Paracetamol, route: intravenous, dose: "1000 mg", timing: "4/d"}]
+    expect:
+      status: partial
+      reasons_contain: ["none for route 'intravenous'"]
+
+  - id: C07-018
+    title: Ibuprofen 800 mg four times daily — daily limit
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive]
+    meds: [{id: m1, text: Synbrufen 400, dose: "2 {tablet}", timing: "4/d"}]
+    expect:
+      status: performed
+      findings: [{kind: dose_daily, ingredients: [ing.ibuprofen], meds: [m1], severity: major}]
+
+  - id: C07-019
+    title: Metformin cumulative via FDC + plain (each at or under 2000 mg/day)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, fdc, cumulative]
+    meds:
+      - {id: m1, text: Synmet-G1, label: confirmed_active, dose: "1 {tablet}", timing: "2/d"}
+      - {id: m2, text: Synformin 500, dose: "2 {tablet}", timing: "2/d"}
+    expect:
+      status: performed
+      findings: [{kind: dose_cumulative, ingredients: [ing.metformin], meds: [m1, m2], severity: major}]
+
+  - id: C07-020
+    title: Metformin–glimepiride FDC twice daily within limits
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [negative, fdc]
+    meds: [{id: m1, text: Synmet-G1, dose: "1 {tablet}", timing: "2/d"}]
+    expect: {status: performed}
+
+  - id: C07-021
+    title: Older adult on cold FDC — no older-adult chlorphenamine limit in KB (PARTIAL)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [missing-data, elderly, fdc]
+    patient: {age: 80, sex: male}
+    meds: [{id: m1, text: Synthocold, dose: "1 {tablet}", timing: "3/d"}]
+    expect:
+      status: partial
+      reasons_contain: ["chlorphenamine but none for route 'oral' / age group 'older_adult'"]
+
+  - id: C07-022
+    title: Every 4 hours (6/day) at 1000 mg — daily limit
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, timing]
+    meds: [{id: m1, text: Synthamol 500, dose: "2 {tablet}", timing: "1/4h"}]
+    expect:
+      status: performed
+      findings: [{kind: dose_daily, ingredients: [ing.paracetamol], meds: [m1], severity: major}]
+
+  - id: C07-023
+    title: Historical high-dose order is ignored
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [negative, reconciliation]
+    meds: [{id: m1, text: Synthamol 500, label: historical, dose: "4 {tablet}", timing: "6/d"}]
+    expect: {status: performed}
+
+  - id: C07-024
+    title: Count unit "1" behaves like {tablet}
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, units]
+    meds: [{id: m1, text: Synbrufen 400, dose: "3 1", timing: "3/d"}]
+    expect:
+      status: performed
+      findings:
+        - {kind: dose_single, ingredients: [ing.ibuprofen], meds: [m1], severity: major}
+        - {kind: dose_daily, ingredients: [ing.ibuprofen], meds: [m1], severity: major}
+
+  - id: C07-025
+    title: Cumulative lower bound already exceeds the limit although one contributor lacks a frequency
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [positive, cumulative, missing-data]
+    meds:
+      - {id: m1, text: Synthamol 500, label: confirmed_active, dose: "2 {tablet}", timing: "4/d"}
+      - {id: m2, text: Synthocold, dose: "1 {tablet}", timing: "1/d"}
+      - {id: m3, text: Synthamol Suspension, dose: "10 mL"}
+    expect:
+      status: partial
+      reasons_contain: ["m3: frequency unknown"]
+      findings: [{kind: dose_cumulative, ingredients: [ing.paracetamol], meds: [m1, m2, m3], severity: major}]
+
+  - id: C07-026
+    title: Older adult 1000 mg every 8 h is exactly 3000 mg/day — at, not over, the limit
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C07
+    tags: [negative, boundary, elderly, timing]
+    patient: {age: 70, sex: female}
+    meds: [{id: m1, text: Synthamol 500, dose: "2 {tablet}", timing: "1/8h"}]
+    expect: {status: performed}

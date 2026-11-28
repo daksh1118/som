@@ -1,0 +1,349 @@
+{
+  "$defs": {
+    "ActivityLabel": {
+      "description": "Reconciliation label (S5), plus ``draft`` for orders being written now.",
+      "enum": [
+        "draft",
+        "confirmed_active",
+        "likely_active",
+        "historical",
+        "unknown"
+      ],
+      "title": "ActivityLabel",
+      "type": "string"
+    },
+    "AgeBands": {
+      "additionalProperties": false,
+      "description": "Age boundaries mapping a patient to a KB dose-limit age group.",
+      "properties": {
+        "adult_from": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "older_adult_from": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        }
+      },
+      "required": [
+        "adult_from",
+        "older_adult_from"
+      ],
+      "title": "AgeBands",
+      "type": "object"
+    },
+    "AllergyPolicy": {
+      "additionalProperties": false,
+      "description": "C03.",
+      "properties": {
+        "active_clinical_statuses": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Active Clinical Statuses",
+          "type": "array"
+        },
+        "class_cross_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "class_primary_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "direct_match_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "ignored_verification": {
+          "items": {
+            "$ref": "#/$defs/AllergyVerification"
+          },
+          "title": "Ignored Verification",
+          "type": "array"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "direct_match_severity",
+        "class_primary_severity",
+        "class_cross_severity",
+        "ignored_verification",
+        "active_clinical_statuses",
+        "source_ref"
+      ],
+      "title": "AllergyPolicy",
+      "type": "object"
+    },
+    "AllergyVerification": {
+      "description": "FHIR AllergyIntolerance.verificationStatus.",
+      "enum": [
+        "unconfirmed",
+        "presumed",
+        "confirmed",
+        "refuted",
+        "entered-in-error"
+      ],
+      "title": "AllergyVerification",
+      "type": "string"
+    },
+    "ConfiguredThreshold": {
+      "additionalProperties": false,
+      "description": "A numeric threshold that is configuration, with its provenance.\n\nAttributes:\n    value: The numeric value, in ``unit``.\n    unit: UCUM unit (or ``1`` for dimensionless counts/ratios, ``d`` for days).\n    source_ref: Where this value comes from (spec section, guideline, local policy).\n    clinically_reviewed: False until a named clinician has signed the value off.",
+      "properties": {
+        "clinically_reviewed": {
+          "default": false,
+          "title": "Clinically Reviewed",
+          "type": "boolean"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "value",
+        "unit",
+        "source_ref"
+      ],
+      "title": "ConfiguredThreshold",
+      "type": "object"
+    },
+    "DosePolicy": {
+      "additionalProperties": false,
+      "description": "C07.",
+      "properties": {
+        "cumulative_daily_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "daily_dose_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "single_dose_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "single_dose_severity",
+        "daily_dose_severity",
+        "cumulative_daily_severity",
+        "source_ref"
+      ],
+      "title": "DosePolicy",
+      "type": "object"
+    },
+    "DuplicationPolicy": {
+      "additionalProperties": false,
+      "description": "C01.",
+      "properties": {
+        "allowed_atc4_classes": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Z]\\d{2}[A-Z]{2}$",
+            "type": "string"
+          },
+          "title": "Allowed Atc4 Classes",
+          "type": "array"
+        },
+        "allowed_ingredient_pairs": {
+          "default": [],
+          "items": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "type": "array"
+          },
+          "title": "Allowed Ingredient Pairs",
+          "type": "array"
+        },
+        "same_atc4_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "same_ingredient_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "same_ingredient_severity",
+        "same_atc4_severity",
+        "source_ref"
+      ],
+      "title": "DuplicationPolicy",
+      "type": "object"
+    },
+    "InteractionPolicy": {
+      "additionalProperties": false,
+      "description": "C02.",
+      "properties": {
+        "include_intra_product_pairs": {
+          "default": false,
+          "title": "Include Intra Product Pairs",
+          "type": "boolean"
+        }
+      },
+      "title": "InteractionPolicy",
+      "type": "object"
+    },
+    "RenalPolicy": {
+      "additionalProperties": false,
+      "description": "C05.",
+      "properties": {
+        "accepted_observation_status": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Accepted Observation Status",
+          "type": "array"
+        },
+        "action_severity": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Severity"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/RuleAction"
+          },
+          "title": "Action Severity",
+          "type": "object"
+        },
+        "creatinine_loinc": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Creatinine Loinc",
+          "type": "array"
+        },
+        "creatinine_max_age": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        },
+        "weight_loinc": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Weight Loinc",
+          "type": "array"
+        },
+        "weight_max_age": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        }
+      },
+      "required": [
+        "creatinine_loinc",
+        "weight_loinc",
+        "creatinine_max_age",
+        "weight_max_age",
+        "action_severity",
+        "accepted_observation_status",
+        "source_ref"
+      ],
+      "title": "RenalPolicy",
+      "type": "object"
+    },
+    "RuleAction": {
+      "description": "What a renal/hepatic rule advises the clinician to consider.",
+      "enum": [
+        "avoid",
+        "reduce",
+        "monitor"
+      ],
+      "title": "RuleAction",
+      "type": "string"
+    },
+    "Severity": {
+      "description": "Base severity of a KB rule, most to least severe.",
+      "enum": [
+        "contraindicated",
+        "major",
+        "moderate",
+        "minor"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "$id": "https://som.health/schemas/check_policy.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Generated from services/rule_engine/policy.py — regenerate with: som-kb schema --write",
+  "properties": {
+    "age_bands": {
+      "$ref": "#/$defs/AgeBands"
+    },
+    "allergy": {
+      "$ref": "#/$defs/AllergyPolicy"
+    },
+    "current_activity_labels": {
+      "items": {
+        "$ref": "#/$defs/ActivityLabel"
+      },
+      "minItems": 1,
+      "title": "Current Activity Labels",
+      "type": "array"
+    },
+    "dose": {
+      "$ref": "#/$defs/DosePolicy"
+    },
+    "duplication": {
+      "$ref": "#/$defs/DuplicationPolicy"
+    },
+    "interaction": {
+      "$ref": "#/$defs/InteractionPolicy"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "renal": {
+      "$ref": "#/$defs/RenalPolicy"
+    },
+    "version": {
+      "pattern": "^\\d+\\.\\d+\\.\\d+([-+][0-9A-Za-z.\\-]+)?$",
+      "title": "Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "version",
+    "label",
+    "current_activity_labels",
+    "age_bands",
+    "duplication",
+    "interaction",
+    "allergy",
+    "renal",
+    "dose"
+  ],
+  "title": "CheckPolicy",
+  "type": "object"
+}

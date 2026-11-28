@@ -1,0 +1,268 @@
+# SYNTHETIC — NOT FOR CLINICAL USE.
+suite: C03
+kb_source: "SOM synthetic fixture"
+cases:
+  - id: C03-001
+    title: Direct amoxicillin allergy, amoxicillin drafted
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive]
+    patient: {allergies: [{id: a1, ingredient: ing.amoxicillin, criticality: high}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_direct, ingredients: [ing.amoxicillin], meds: [m1], severity: contraindicated}]
+
+  - id: C03-002
+    title: Penicillin-class allergy, amoxicillin drafted
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, class]
+    patient: {allergies: [{id: a1, class_code: cls.penicillins}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_class, ingredients: [ing.amoxicillin], meds: [m1], severity: contraindicated}]
+
+  - id: C03-003
+    title: Amoxicillin allergy, cephalosporin drafted — cross-reactivity warning
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, cross]
+    patient: {allergies: [{id: a1, ingredient: ing.amoxicillin}]}
+    meds: [{id: m1, text: Syncefalex 500}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_cross_reactivity, ingredients: [ing.cefalexin], meds: [m1], severity: moderate}]
+
+  - id: C03-004
+    title: Penicillin-class allergy, cephalosporin drafted — warning, not contraindication
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, cross]
+    patient: {allergies: [{id: a1, class_code: cls.penicillins}]}
+    meds: [{id: m1, text: Syncefalex 500}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_cross_reactivity, ingredients: [ing.cefalexin], meds: [m1], severity: moderate}]
+
+  - id: C03-005
+    title: Cephalosporin-class allergy does not flag amoxicillin (KB has no reverse mapping)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative, cross]
+    patient: {allergies: [{id: a1, class_code: cls.cephalosporins}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect: {status: performed}
+
+  - id: C03-006
+    title: Cefalexin allergy does not flag amoxicillin
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative]
+    patient: {allergies: [{id: a1, ingredient: ing.cefalexin}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect: {status: performed}
+
+  - id: C03-007
+    title: Refuted allergy is ignored
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative, verification]
+    patient: {allergies: [{id: a1, ingredient: ing.amoxicillin, verification: refuted}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect: {status: performed}
+
+  - id: C03-008
+    title: Entered-in-error allergy is ignored
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative, verification]
+    patient: {allergies: [{id: a1, ingredient: ing.amoxicillin, verification: entered-in-error}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect: {status: performed}
+
+  - id: C03-009
+    title: Resolved (inactive) allergy is ignored
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative]
+    patient: {allergies: [{id: a1, ingredient: ing.amoxicillin, clinical_status: resolved}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect: {status: performed}
+
+  - id: C03-010
+    title: Unconfirmed allergy still flagged
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, verification]
+    patient: {allergies: [{id: a1, ingredient: ing.amoxicillin, verification: unconfirmed}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_direct, ingredients: [ing.amoxicillin], meds: [m1], severity: contraindicated}]
+
+  - id: C03-011
+    title: Allergy history unavailable — NOT_PERFORMED, never "no allergy conflict"
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [missing-data, degradation]
+    patient: {allergy_history: unavailable}
+    meds: [{id: m1, text: Synamox 500}]
+    expect:
+      status: not_performed
+      reasons_contain: ["Allergy history unavailable"]
+
+  - id: C03-012
+    title: Explicit no known allergies
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative]
+    patient: {allergy_history: no_known}
+    meds: [{id: m1, text: Synamox 500}]
+    expect: {status: performed}
+
+  - id: C03-013
+    title: Allergy list available but empty
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative]
+    meds: [{id: m1, text: Synamox 500}]
+    expect: {status: performed}
+
+  - id: C03-014
+    title: Unmapped allergy text makes the check PARTIAL
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [missing-data]
+    patient: {allergies: [{id: a1, text: "sulpha drugs"}]}
+    meds: [{id: m1, text: Synamox 500}]
+    expect:
+      status: partial
+      reasons_contain: ["not mapped to the knowledge base: a1"]
+
+  - id: C03-015
+    title: Ibuprofen allergy, naproxen drafted (same NSAID class, primary)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, class]
+    patient: {allergies: [{id: a1, ingredient: ing.ibuprofen}]}
+    meds: [{id: m1, text: Synaprox 250}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_class, ingredients: [ing.naproxen], meds: [m1], severity: contraindicated}]
+
+  - id: C03-016
+    title: Ibuprofen allergy, aspirin drafted (cross member)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, cross]
+    patient: {allergies: [{id: a1, ingredient: ing.ibuprofen}]}
+    meds: [{id: m1, text: Synaspirin 75}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_cross_reactivity, ingredients: [ing.aspirin], meds: [m1], severity: moderate}]
+
+  - id: C03-017
+    title: NSAID-class allergy, ibuprofen drafted
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, class]
+    patient: {allergies: [{id: a1, class_code: cls.nsaids}]}
+    meds: [{id: m1, text: Synbrufen 400}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_class, ingredients: [ing.ibuprofen], meds: [m1], severity: contraindicated}]
+
+  - id: C03-018
+    title: Aspirin allergy does not propagate (aspirin is only a cross member in this KB)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative, kb-semantics]
+    patient: {allergies: [{id: a1, ingredient: ing.aspirin}]}
+    meds: [{id: m1, text: Synbrufen 400}]
+    expect: {status: performed}
+
+  - id: C03-019
+    title: Paracetamol allergy, cold FDC containing paracetamol
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, fdc]
+    patient: {allergies: [{id: a1, ingredient: ing.paracetamol}]}
+    meds: [{id: m1, text: Synthocold}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_direct, ingredients: [ing.paracetamol], meds: [m1], severity: contraindicated}]
+
+  - id: C03-020
+    title: Two allergies and three medicines
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, multiple]
+    patient:
+      allergies:
+        - {id: a1, ingredient: ing.amoxicillin}
+        - {id: a2, class_code: cls.nsaids}
+    meds:
+      - {id: m1, text: Synamox 500}
+      - {id: m2, text: Synbrufen 400, label: confirmed_active}
+      - {id: m3, text: Synthamol 500}
+    expect:
+      status: performed
+      findings:
+        - {kind: allergy_direct, ingredients: [ing.amoxicillin], meds: [m1], severity: contraindicated}
+        - {kind: allergy_class, ingredients: [ing.ibuprofen], meds: [m2], severity: contraindicated}
+
+  - id: C03-021
+    title: Historical amoxicillin course is not re-flagged
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [negative, reconciliation]
+    patient: {allergies: [{id: a1, ingredient: ing.amoxicillin}]}
+    meds: [{id: m1, text: Synamox 500, label: historical}]
+    expect: {status: performed}
+
+  - id: C03-022
+    title: Brand needing clinician selection is not assumed safe
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [missing-data, normaliser]
+    patient: {allergies: [{id: a1, ingredient: ing.amoxicillin}]}
+    meds: [{id: m1, text: Synamox, expect_resolution: needs_clinician_selection}]
+    expect:
+      status: partial
+      reasons_contain: ["m1"]
+
+  - id: C03-023
+    title: Pregnant patient — allergy logic unchanged
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C03
+    tags: [positive, pregnancy]
+    patient: {age: 29, sex: female, allergies: [{id: a1, class_code: cls.penicillins}]}
+    meds: [{id: m1, text: Amoxicillin 500 mg}]
+    expect:
+      status: performed
+      findings: [{kind: allergy_class, ingredients: [ing.amoxicillin], meds: [m1], severity: contraindicated}]

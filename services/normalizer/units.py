@@ -9,7 +9,7 @@ Base units (UCUM base or conventional base per dimension):
 =============  ==========================  =========
 dimension      accepted codes              base
 =============  ==========================  =========
-mass           g mg ug ng                  g
+mass           kg g mg ug ng               g
 volume         L dL mL                     L
 amount         mol mmol umol               mol
 equivalents    eq meq                      eq
@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from enum import StrEnum
+from fractions import Fraction
 from typing import Final
 
 from pydantic import BaseModel, ConfigDict
@@ -52,30 +53,31 @@ class Dimension(StrEnum):
 
 
 # code -> (dimension, factor to base, base code)
-_SIMPLE: Final[dict[str, tuple[Dimension, Decimal, str]]] = {
-    "g": (Dimension.MASS, Decimal(1), "g"),
-    "mg": (Dimension.MASS, Decimal("0.001"), "g"),
-    "ug": (Dimension.MASS, Decimal("0.000001"), "g"),
-    "ng": (Dimension.MASS, Decimal("0.000000001"), "g"),
-    "L": (Dimension.VOLUME, Decimal(1), "L"),
-    "dL": (Dimension.VOLUME, Decimal("0.1"), "L"),
-    "mL": (Dimension.VOLUME, Decimal("0.001"), "L"),
-    "mol": (Dimension.AMOUNT, Decimal(1), "mol"),
-    "mmol": (Dimension.AMOUNT, Decimal("0.001"), "mol"),
-    "umol": (Dimension.AMOUNT, Decimal("0.000001"), "mol"),
-    "eq": (Dimension.EQUIVALENTS, Decimal(1), "eq"),
-    "meq": (Dimension.EQUIVALENTS, Decimal("0.001"), "eq"),
-    "[iU]": (Dimension.ACTIVITY, Decimal(1), "[iU]"),
-    "1": (Dimension.COUNT, Decimal(1), "1"),
-    "%": (Dimension.PERCENT, Decimal(1), "%"),
+_SIMPLE: Final[dict[str, tuple[Dimension, Fraction, str]]] = {
+    "kg": (Dimension.MASS, Fraction(1000), "g"),
+    "g": (Dimension.MASS, Fraction(1), "g"),
+    "mg": (Dimension.MASS, Fraction("0.001"), "g"),
+    "ug": (Dimension.MASS, Fraction("0.000001"), "g"),
+    "ng": (Dimension.MASS, Fraction("0.000000001"), "g"),
+    "L": (Dimension.VOLUME, Fraction(1), "L"),
+    "dL": (Dimension.VOLUME, Fraction("0.1"), "L"),
+    "mL": (Dimension.VOLUME, Fraction("0.001"), "L"),
+    "mol": (Dimension.AMOUNT, Fraction(1), "mol"),
+    "mmol": (Dimension.AMOUNT, Fraction("0.001"), "mol"),
+    "umol": (Dimension.AMOUNT, Fraction("0.000001"), "mol"),
+    "eq": (Dimension.EQUIVALENTS, Fraction(1), "eq"),
+    "meq": (Dimension.EQUIVALENTS, Fraction("0.001"), "eq"),
+    "[iU]": (Dimension.ACTIVITY, Fraction(1), "[iU]"),
+    "1": (Dimension.COUNT, Fraction(1), "1"),
+    "%": (Dimension.PERCENT, Fraction(1), "%"),
     # UCUM definitions: mo = 1/12 a, a = 365.25 d (Julian year).
-    "s": (Dimension.TIME, Decimal(1) / Decimal(86400), "d"),
-    "min": (Dimension.TIME, Decimal(1) / Decimal(1440), "d"),
-    "h": (Dimension.TIME, Decimal(1) / Decimal(24), "d"),
-    "d": (Dimension.TIME, Decimal(1), "d"),
-    "wk": (Dimension.TIME, Decimal(7), "d"),
-    "mo": (Dimension.TIME, Decimal("30.4375"), "d"),
-    "a": (Dimension.TIME, Decimal("365.25"), "d"),
+    "s": (Dimension.TIME, Fraction(1, 86400), "d"),
+    "min": (Dimension.TIME, Fraction(1, 1440), "d"),
+    "h": (Dimension.TIME, Fraction(1, 24), "d"),
+    "d": (Dimension.TIME, Fraction(1), "d"),
+    "wk": (Dimension.TIME, Fraction(7), "d"),
+    "mo": (Dimension.TIME, Fraction("30.4375"), "d"),
+    "a": (Dimension.TIME, Fraction("365.25"), "d"),
 }
 
 #: Display spellings seen in source systems that map unambiguously to a UCUM code.
@@ -113,7 +115,7 @@ class Quantity(BaseModel):
         return f"{self.value.normalize():f} {self.unit}"
 
 
-def _simple(code: str) -> tuple[Dimension, Decimal, str]:
+def _simple(code: str) -> tuple[Dimension, Fraction, str]:
     if is_count_unit(code):
         return _SIMPLE["1"]
     try:
@@ -122,19 +124,19 @@ def _simple(code: str) -> tuple[Dimension, Decimal, str]:
         raise UnsupportedUnitError("Unit is not in the supported UCUM subset.", unit=code) from None
 
 
-def _parse(code: str) -> tuple[Dimension, Dimension | None, Decimal, str]:
+def _parse(code: str) -> tuple[Dimension, Dimension | None, Fraction, str]:
     """(numerator dim, denominator dim | None, factor to base, base code)."""
     code = canonical_unit(code)
     if "/" not in code:
         dim, factor, base = _simple(code)
         return dim, None, factor, base
     num, _, den = code.partition("/")
-    multiplier = Decimal(1)
+    multiplier = Fraction(1)
     factor_txt, dot, den_unit = den.rpartition(".")
     if dot:
         if not factor_txt.isdigit() or int(factor_txt) == 0:
             raise UnsupportedUnitError("Malformed ratio unit.", unit=code)
-        multiplier = Decimal(factor_txt)
+        multiplier = Fraction(int(factor_txt))
         den = den_unit
     n_dim, n_factor, n_base = _simple(num)
     d_dim, d_factor, d_base = _simple(den)
@@ -158,10 +160,15 @@ def dimension_of(code: str) -> tuple[Dimension, Dimension | None]:
     return n, d
 
 
+def _dec(f: Fraction) -> Decimal:
+    """Exact Fraction → Decimal (one rounding at context precision, only if non-terminating)."""
+    return Decimal(f.numerator) / Decimal(f.denominator)
+
+
 def to_base(q: Quantity) -> Quantity:
     """Convert to the base unit of its dimension (e.g. 250 mg/5.mL → 50 g/L)."""
     _, _, factor, base = _parse(q.unit)
-    return Quantity(value=q.value * factor, unit=base)
+    return Quantity(value=_dec(Fraction(q.value) * factor), unit=base)
 
 
 def convert(q: Quantity, target: str) -> Quantity:
@@ -174,7 +181,7 @@ def convert(q: Quantity, target: str) -> Quantity:
     dst = _parse(target)
     if src[:2] != dst[:2]:
         raise UnsupportedUnitError("Incompatible units.", unit=q.unit, target=target)
-    return Quantity(value=q.value * src[2] / dst[2], unit=canonical_unit(target))
+    return Quantity(value=_dec(Fraction(q.value) * src[2] / dst[2]), unit=canonical_unit(target))
 
 
 # ----------------------------------------------------------------------------- creatinine
@@ -200,9 +207,14 @@ def creatinine_mg_dl(q: Quantity) -> Decimal:
     raise UnsupportedUnitError("Creatinine must be a mass or molar concentration.", unit=q.unit)
 
 
-def to_days(q: Quantity) -> Decimal:
-    """Duration in days (UCUM time units)."""
-    dim, den = dimension_of(q.unit)
+def days_exact(q: Quantity) -> Fraction:
+    """Duration in days as an exact fraction (so "every 8 h" is exactly 3 per day)."""
+    dim, den, factor, _ = _parse(q.unit)
     if dim is not Dimension.TIME or den is not None:
         raise UnsupportedUnitError("Not a time unit.", unit=q.unit)
-    return convert(q, "d").value
+    return Fraction(q.value) * factor
+
+
+def to_days(q: Quantity) -> Decimal:
+    """Duration in days (UCUM time units)."""
+    return _dec(days_exact(q))

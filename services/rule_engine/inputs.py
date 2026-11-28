@@ -11,7 +11,7 @@ import datetime as dt
 from decimal import Decimal
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
 from services.normalizer.models import Component, ResolutionStatus
 from services.normalizer.units import Quantity
@@ -76,11 +76,16 @@ class MedicationEntry(_In):
     #: Entry id of the record this order renews/replaces (not a duplicate of it).
     replaces: str | None = None
     indication_codes: tuple[str, ...] = ()
+    _ingredient_ids: tuple[str, ...] = PrivateAttr(default=())
+
+    def model_post_init(self, _context: object) -> None:
+        """Cache the sorted ingredient ids (hot path in pairwise checks)."""
+        self._ingredient_ids = tuple(sorted({c.ingredient_id for c in self.components}))
 
     @property
     def ingredient_ids(self) -> tuple[str, ...]:
         """Distinct ingredient ids, sorted."""
-        return tuple(sorted({c.ingredient_id for c in self.components}))
+        return self._ingredient_ids
 
 
 class Sex(StrEnum):

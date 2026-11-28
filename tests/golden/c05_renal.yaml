@@ -1,0 +1,313 @@
+# SYNTHETIC — NOT FOR CLINICAL USE.
+# Creatinine LOINC 2160-0 (mg/dL) and 14682-9 (umol/L); weight LOINC 29463-7 (kg).
+# Reference eGFR/CrCl values (computed by the engine, cross-checked by hand for the
+# formula unit tests): M70 SCr 2.4 → eGFR 28.3, CrCl(60 kg) 24.3; M70 1.8 → 40.0;
+# M70 1.2 → 65.1; M55 2.4 → 31.1; M55 1.2 CrCl(60 kg) 59.0; F70 2.0 → 26.4;
+# F55 1.6 → 37.9; F70 1.8 → 29.9.
+suite: C05
+kb_source: "SOM synthetic fixture"
+cases:
+  - id: C05-001
+    title: Metformin, eGFR 28.3 — KB avoid band
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive, elderly]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 10}]}
+    meds: [{id: m1, text: Synformin 500, label: confirmed_active}]
+    expect:
+      status: performed
+      findings: [{kind: renal_avoid, ingredients: [ing.metformin], meds: [m1], severity: major}]
+
+  - id: C05-002
+    title: Metformin, eGFR 40.0 — KB reduce band
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive, elderly]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 1.8, unit: mg/dL, days_ago: 10}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: performed
+      findings: [{kind: renal_reduce, ingredients: [ing.metformin], meds: [m1], severity: moderate}]
+
+  - id: C05-003
+    title: Metformin, eGFR 65.1 — no rule applies
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [negative]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 1.2, unit: mg/dL, days_ago: 10}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect: {status: performed}
+
+  - id: C05-004
+    title: Creatinine in µmol/L (221 µmol/L = 2.5 mg/dL)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive, units]
+    patient: {age: 70, sex: male, labs: [{code: "14682-9", value: 221, unit: umol/L, days_ago: 3}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: performed
+      findings: [{kind: renal_avoid, ingredients: [ing.metformin], meds: [m1], severity: major}]
+
+  - id: C05-005
+    title: No creatinine on file — NOT_PERFORMED
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data]
+    patient: {age: 70, sex: male}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: not_performed
+      reasons_contain: ["No usable creatinine", "missing"]
+
+  - id: C05-006
+    title: Creatinine 120 days old (window 90) — stale, NOT_PERFORMED
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data, stale]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 120}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: not_performed
+      reasons_contain: ["stale"]
+
+  - id: C05-007
+    title: Creatinine 85 days old is within the window
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive, stale]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 85}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: performed
+      findings: [{kind: renal_avoid, ingredients: [ing.metformin], meds: [m1], severity: major}]
+
+  - id: C05-008
+    title: Future-dated creatinine is not used
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: -2}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect: {status: not_performed}
+
+  - id: C05-009
+    title: Most recent creatinine wins over an older abnormal one
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [negative]
+    patient:
+      age: 70
+      sex: male
+      labs:
+        - {code: "2160-0", value: 3.5, unit: mg/dL, days_ago: 60}
+        - {code: "2160-0", value: 1.2, unit: mg/dL, days_ago: 5}
+    meds: [{id: m1, text: Synformin 500}]
+    expect: {status: performed}
+
+  - id: C05-010
+    title: Preliminary result only — not usable
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 1, status: preliminary}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect: {status: not_performed}
+
+  - id: C05-011
+    title: No renally-handled medicine — nothing to check even without labs
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [negative]
+    meds: [{id: m1, text: Synthamol 500}]
+    expect: {status: performed}
+
+  - id: C05-012
+    title: Sex unknown — eGFR cannot be computed
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data]
+    patient: {age: 70, sex: unknown, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 1}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: not_performed
+      reasons_contain: ["eGFR not computed"]
+
+  - id: C05-013
+    title: Age unknown
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data]
+    patient: {age: null, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 1}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: not_performed
+      reasons_contain: ["Age unknown"]
+
+  - id: C05-014
+    title: Adolescent — adult formulas not applied
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data, paediatric]
+    patient: {age: 15, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 1}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: not_performed
+      reasons_contain: ["adult renal formulas not applicable"]
+
+  - id: C05-015
+    title: FDC — metformin (eGFR rule) and glimepiride (CrCl rule) both fire
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive, fdc]
+    patient:
+      age: 70
+      sex: male
+      labs:
+        - {code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 10}
+        - {code: "29463-7", value: 60, unit: kg, days_ago: 30}
+    meds: [{id: m1, text: Synmet-G1, label: confirmed_active}]
+    expect:
+      status: performed
+      findings:
+        - {kind: renal_avoid, ingredients: [ing.metformin], meds: [m1], severity: major}
+        - {kind: renal_monitor, ingredients: [ing.glimepiride], meds: [m1], severity: minor}
+
+  - id: C05-016
+    title: FDC without weight — CrCl rule not evaluated (PARTIAL)
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data, fdc]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 10}]}
+    meds: [{id: m1, text: Synmet-G1}]
+    expect:
+      status: partial
+      reasons_contain: ["No usable weight", "1 renal rule(s) not evaluated"]
+      findings: [{kind: renal_avoid, ingredients: [ing.metformin], meds: [m1], severity: major}]
+
+  - id: C05-017
+    title: Clarithromycin, CrCl 24.3 — reduce
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive]
+    patient:
+      age: 70
+      sex: male
+      labs:
+        - {code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 10}
+        - {code: "29463-7", value: 60, unit: kg, days_ago: 10}
+    meds: [{id: m1, text: Synclar 500}]
+    expect:
+      status: performed
+      findings: [{kind: renal_reduce, ingredients: [ing.clarithromycin], meds: [m1], severity: moderate}]
+
+  - id: C05-018
+    title: Clarithromycin, CrCl 59.0 — no rule applies
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [negative]
+    patient:
+      age: 55
+      sex: male
+      labs:
+        - {code: "2160-0", value: 1.2, unit: mg/dL, days_ago: 10}
+        - {code: "29463-7", value: 60, unit: kg, days_ago: 10}
+    meds: [{id: m1, text: Synclar 500}]
+    expect: {status: performed}
+
+  - id: C05-019
+    title: Spironolactone, female eGFR 26.4 — avoid
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive, elderly]
+    patient: {age: 70, sex: female, labs: [{code: "2160-0", value: 2.0, unit: mg/dL, days_ago: 7}]}
+    meds: [{id: m1, text: Synlactone 25, label: confirmed_active}]
+    expect:
+      status: performed
+      findings: [{kind: renal_avoid, ingredients: [ing.spironolactone], meds: [m1], severity: major}]
+
+  - id: C05-020
+    title: Metformin, female eGFR 37.9 — reduce
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive]
+    patient: {age: 55, sex: female, labs: [{code: "2160-0", value: 1.6, unit: mg/dL, days_ago: 7}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: performed
+      findings: [{kind: renal_reduce, ingredients: [ing.metformin], meds: [m1], severity: moderate}]
+
+  - id: C05-021
+    title: Historical metformin is not re-flagged
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [negative, reconciliation]
+    patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 10}]}
+    meds: [{id: m1, text: Synformin 500, label: historical}]
+    expect: {status: performed}
+
+  - id: C05-022
+    title: Weight 200 days old (window 180) — CrCl not computed
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [missing-data, stale]
+    patient:
+      age: 70
+      sex: male
+      labs:
+        - {code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 10}
+        - {code: "29463-7", value: 60, unit: kg, days_ago: 200}
+    meds: [{id: m1, text: Synclar 500}]
+    expect:
+      status: not_performed
+      reasons_contain: ["No usable weight"]
+
+  - id: C05-023
+    title: eGFR 29.9 just below the 30 boundary — spironolactone and metformin avoid
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive, boundary, elderly]
+    patient: {age: 70, sex: female, labs: [{code: "2160-0", value: 1.8, unit: mg/dL, days_ago: 7}]}
+    meds:
+      - {id: m1, text: Synlactone 25, label: confirmed_active}
+      - {id: m2, text: Synformin 500}
+    expect:
+      status: performed
+      findings:
+        - {kind: renal_avoid, ingredients: [ing.spironolactone], meds: [m1], severity: major}
+        - {kind: renal_avoid, ingredients: [ing.metformin], meds: [m2], severity: major}
+
+  - id: C05-024
+    title: eGFR 31.1 just above 30 — metformin reduce, not avoid
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [positive, boundary]
+    patient: {age: 55, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 7}]}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: performed
+      findings: [{kind: renal_reduce, ingredients: [ing.metformin], meds: [m1], severity: moderate}]

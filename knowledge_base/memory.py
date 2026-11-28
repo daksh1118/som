@@ -88,6 +88,7 @@ class InMemoryKB:
     renal_rules_by_ingredient: MappingProxyType[str, tuple[RenalRule, ...]]
     hepatic_rules_by_ingredient: MappingProxyType[str, tuple[HepaticRule, ...]]
     dose_limits: MappingProxyType[tuple[str, Route, AgeGroup], DoseLimit]
+    dose_limit_age_groups: MappingProxyType[str, frozenset[AgeGroup]]
     criteria_by_set: MappingProxyType[CriteriaSet, tuple[CriteriaRule, ...]]
     crosswalk_by_snomed: MappingProxyType[str, Crosswalk]
     _stats: MappingProxyType[str, int] = field(default_factory=lambda: MappingProxyType({}))
@@ -121,6 +122,10 @@ class InMemoryKB:
             hepatic_rules_by_ingredient=_group(c.hepatic_rules, lambda r: r.ingredient_id),
             dose_limits=MappingProxyType(
                 {(d.ingredient_id, d.route, d.age_group): d for d in c.dose_limits}
+            ),
+            dose_limit_age_groups=MappingProxyType(
+                {k: frozenset(d.age_group for d in v)
+                 for k, v in _group(c.dose_limits, lambda d: d.ingredient_id).items()}
             ),
             criteria_by_set=_group(c.criteria_rules, lambda r: r.criteria_set),
             crosswalk_by_snomed=MappingProxyType({x.snomed_id: x for x in c.crosswalk}),
