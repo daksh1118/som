@@ -38,3 +38,22 @@ Requirement ids: `SPEC-*` cite sections of the specification (`prompt.md`). The 
 | SPEC-KB Golden suite must pass before activation | — | `rule_engine/golden.GoldenSuiteGate`, `knowledge_base/cli.py activate` | `golden/test_golden::test_gate_*`, `integration/test_cli_pg::test_cli_activation_*` |
 | SPEC-PERF Rule evaluation ≤ 20 ms for 30 medicines | — | `engine.py` | `unit/test_performance` (CI step "Latency budgets") |
 | SPEC-QA Coverage ≥ 90 % lines / ≥ 85 % branches (rule engine, normaliser) | — | `scripts/coverage_gate.py` | CI step "Per-package coverage gate" |
+
+## Phase 3: context, reconciliation, /v1/checks, persistence, audit
+
+| Requirement | Design | Code | Tests |
+|---|---|---|---|
+| SPEC-S3 FHIR R4 context fetch (Patient, MedicationRequest/Dispense/Statement, AllergyIntolerance, Condition, Observation) | — | `context/fhir_client.py`, `context/service.py`, `context/mapping.py` | `unit/test_context.py` (client, mapping, service) |
+| SPEC-S3 Redis cache with event invalidation | ADR-0009 | `context/cache.py`, `ContextService.invalidate` | `test_context::test_cache_hit_and_invalidate`, `::test_redis_cache_with_fakeredis` |
+| SPEC-S5 Labels CONFIRMED/LIKELY/HISTORICAL/UNKNOWN with evidence | ADR-0007 | `context/reconciliation.py` | `test_context::test_classify`, `::test_label_rules`, `property/test_reconciliation_properties` |
+| SPEC-API POST /v1/checks, GET /v1/checks/{id} incl. NOT_PERFORMED reasons | — | `agent_api/app.py`, `agent_api/workflow.py` | `unit/test_api.py`, `integration/test_app_pg.py` |
+| SPEC-API Idempotency key on POSTs | ADR-0009 | `workflow._replay`, `app.idempotency` | `integration::test_persist_get_replay_conflict` |
+| SPEC-API RFC 9457 errors | — | `common/http.py` | `test_api::test_kb_not_loaded_is_503`, `::test_validation_and_auth_errors` |
+| SPEC-WF Explicit state machine with per-step traces | — | `workflow.CheckWorkflow` | `test_api::test_check_with_history` (workflow steps) |
+| SPEC-P4 Store input hash/snapshot, engine, KB release, time, user; exact re-creation | ADR-0009 | `persistence.save_check_run` | `integration::test_rows_audit_and_outbox` (re-run reproduces hash + ids) |
+| SPEC-S9 DetectedIssue per finding + AuditEvent + Provenance | ADR-0009 | `agent_api/fhir_out.py` | `contract/test_fhir_resources.py`, `integration::test_rows_audit_and_outbox`, `::test_outbox_failure_is_retried_later` |
+| SPEC-SEC Append-only, hash-chained audit table | ADR-0009 | `agent_api/audit.py`, migration 0002 | `integration::test_tampering_breaks_chain`, `::test_append_only_and_finding_guard` |
+| SPEC-SEC Multi-tenancy with RLS | ADR-0008 | migration 0002 | `integration::test_rls_isolates_tenants`, `::test_rls_write_check` |
+| SPEC-SEC RBAC + ABAC (role, facility, care relationship) | ADR-0008 | `context/access.py`, `workflow._context` | `test_api::test_no_care_relationship_is_403`, `::test_system_role_skips_care_team`, `::test_non_clinical_roles_cannot_run_checks`, `integration::test_reader_needs_care_relationship` |
+| SPEC-DEG FHIR down → drafts only + banner; KB not loaded → 503; DB down → result returned | — | `workflow.py` | `chaos/test_degradation_matrix.py` |
+| SPEC-HEALTH ready = KB + FHIR + DB | — | `app.ready` | `test_api::test_health`, `test_app_lifespan` |

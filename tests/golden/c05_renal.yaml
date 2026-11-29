@@ -311,3 +311,15 @@ cases:
     expect:
       status: performed
       findings: [{kind: renal_reduce, ingredients: [ing.metformin], meds: [m1], severity: moderate}]
+
+  - id: C05-025
+    title: Lab service unavailable — NOT_PERFORMED with a distinct reason (not "no creatinine")
+    author: claude-code
+    reviewer: TODO(clinical-review)
+    check: C05
+    tags: [degradation, missing-data]
+    patient: {age: 70, sex: male, labs_available: false}
+    meds: [{id: m1, text: Synformin 500}]
+    expect:
+      status: not_performed
+      reasons_contain: ["Laboratory results unavailable"]

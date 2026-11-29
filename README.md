@@ -14,7 +14,7 @@
 |---|---|---|
 | 1 | Repo scaffold, CI, common libs, KB schema, synthetic fixtures, release loader | **done** |
 | 2 | Normaliser + rule engine (C01, C02, C03, C05, C07) + golden/property tests | **done** |
-| 3 | FHIR context, reconciliation, `/v1/checks`, persistence, audit chain | pending |
+| 3 | FHIR context, reconciliation, `/v1/checks`, persistence, audit chain | **done** |
 | 4 | CDS Hooks, prioritisation/tiering, clinician actions, override analytics | pending |
 | 5 | LLM gateway | pending |
 | 6 | C04, C06, C08–C14 | pending |
@@ -35,6 +35,9 @@ docker compose -f infra/docker/docker-compose.dev.yml up -d postgres
 export SOM_TEST_DATABASE_URL=postgresql+asyncpg://som:som@localhost:5432/som
 uv run alembic upgrade head
 uv run pytest -m integration
+
+# Run the API (KB from the synthetic fixture; needs PostgreSQL, Redis and a FHIR server)
+SOM_KB__SOURCE=directory uv run uvicorn services.agent_api.app:create_app --factory
 ```
 
 ## Layout

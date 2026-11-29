@@ -101,6 +101,7 @@ class GoldenPatient(_G):
     allergies: tuple[GoldenAllergy, ...] = ()
     labs: tuple[GoldenLab, ...] = ()
     history_available: bool = True
+    labs_available: bool = True
 
 
 class GoldenMed(_G):
@@ -246,6 +247,7 @@ def build_input(case: GoldenCase, normaliser: Normaliser) -> tuple[EngineInput, 
     p = case.patient
     patient = PatientContext(
         age_years=p.age, sex=p.sex, allergy_history=p.allergy_history, history_available=p.history_available,
+        labs_available=p.labs_available,
         allergies=tuple(Allergy(record_id=a.id, ingredient_id=a.ingredient, allergy_class_code=a.class_code,
                                 display=a.text, verification=a.verification, criticality=a.criticality,
                                 clinical_status=a.clinical_status) for a in p.allergies),

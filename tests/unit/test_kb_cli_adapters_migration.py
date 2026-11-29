@@ -133,4 +133,4 @@ def test_migration_ddl_matches_models() -> None:
     for t in KBBase.metadata.sorted_tables:
         expected.append(norm(str(CreateTable(t).compile(dialect=d))))
         expected.extend(norm(str(CreateIndex(ix).compile(dialect=d))) for ix in t.indexes)
-    assert [norm(s) for s in module.DDL] == expected
+    assert sorted(norm(s) for s in module.DDL) == sorted(expected)  # index order within a table is a set

@@ -10,10 +10,11 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from knowledge_base.models import KBBase
+from services.agent_api.db_models import AppBase
 from services.common.config import get_settings
 
 config = context.config
-target_metadata = KBBase.metadata
+target_metadata = [KBBase.metadata, AppBase.metadata]
 
 
 def _url() -> str:

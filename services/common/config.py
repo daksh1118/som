@@ -100,6 +100,43 @@ class KBSettings(BaseModel):
     allow_synthetic: bool = True
 
 
+class FHIRSettings(BaseModel):
+    """FHIR R4 server (HAPI) access for patient context (S3)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    base_url: str = "http://localhost:8090/fhir"
+    #: Bearer token for SMART backend services. TODO(phase-4): client-credentials flow via Keycloak.
+    bearer_token: SecretStr | None = None
+    request_timeout_s: float = Field(default=1.0, gt=0)
+    #: Whole-of-S3 budget; past it the check degrades to "patient history unavailable".
+    context_budget_s: float = Field(default=1.5, gt=0)
+    max_pages: int = Field(default=10, ge=1)
+    page_size: int = Field(default=100, ge=1, le=1000)
+    #: How far back MedicationRequest/Dispense/Statement and labs are fetched (days).
+    history_lookback_days: int = Field(default=365, ge=1)
+
+
+class RedisSettings(BaseModel):
+    """Redis: patient-context cache and idempotency store."""
+
+    model_config = ConfigDict(frozen=True)
+
+    url: SecretStr = SecretStr("redis://localhost:6379/0")
+    context_ttl_s: int = Field(default=300, ge=1)
+    idempotency_ttl_s: int = Field(default=86_400, ge=60)
+
+
+class AccessSettings(BaseModel):
+    """How the care relationship for ABAC is resolved (assumption A15; decision pending)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    #: "fhir_careteam": user must be an active participant of an active CareTeam for the patient.
+    #: "facility": facility match only (development/test; refused in production).
+    care_relationship: str = Field(default="fhir_careteam", pattern="^(fhir_careteam|facility)$")
+
+
 class TelemetrySettings(BaseModel):
     """Logging and tracing settings."""
 
@@ -140,6 +177,9 @@ class Settings(BaseSettings):
     kb: KBSettings = KBSettings()
     telemetry: TelemetrySettings = TelemetrySettings()
     auth: AuthSettings = AuthSettings()
+    fhir: FHIRSettings = FHIRSettings()
+    redis: RedisSettings = RedisSettings()
+    access: AccessSettings = AccessSettings()
     thresholds: ClinicalThresholds = ClinicalThresholds()
 
     def assert_safe_for_environment(self) -> None:
@@ -159,6 +199,8 @@ class Settings(BaseSettings):
             problems.append("kb.source must be 'database' in production")
         if self.telemetry.patient_id_hash_key.get_secret_value().startswith("dev-only"):
             problems.append("telemetry.patient_id_hash_key must be provisioned from Vault/KMS")
+        if self.access.care_relationship != "fhir_careteam":
+            problems.append("access.care_relationship must be 'fhir_careteam' in production")
         if problems:
             raise ConfigurationError("; ".join(problems))
 

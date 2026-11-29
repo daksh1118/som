@@ -92,6 +92,9 @@ def evaluate(ctx: CheckContext) -> CheckResult:  # noqa: PLR0912
 
     reasons = list(scope.reasons)
     patient = ctx.inp.patient
+    if not patient.labs_available:
+        return result(CODE, [], [*reasons, "Laboratory results unavailable: renal function not assessed."],
+                      not_performed=True)
     metrics: dict[RenalMetric, Decimal] = {}
     creat, r = _latest(ctx, pol.creatinine_loinc, threshold_days(pol.creatinine_max_age), kind="creatinine")
     reasons += r

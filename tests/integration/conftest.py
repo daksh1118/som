@@ -51,6 +51,7 @@ def migrated() -> Iterator[None]:
     async def _reset() -> None:
         engine = create_async_engine(DB_URL)
         async with engine.begin() as conn:
+            await conn.execute(text("DROP SCHEMA IF EXISTS app CASCADE"))
             await conn.execute(text("DROP SCHEMA IF EXISTS kb CASCADE"))
             await conn.execute(text("DROP TABLE IF EXISTS public.alembic_version"))
         await engine.dispose()

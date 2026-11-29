@@ -24,6 +24,7 @@ dependencies = [
     "opentelemetry-sdk>=1.28",
     "opentelemetry-exporter-otlp-proto-http>=1.28",
     "prometheus-client>=0.21",
+    "redis>=5.2",
 ]
 
 [dependency-groups]
@@ -38,6 +39,7 @@ dev = [
     "types-pyyaml>=6.0",
     "types-jsonschema>=4.23",
     "cyclonedx-bom>=5.1",
+    "fakeredis>=2.26",
 ]
 
 [project.scripts]

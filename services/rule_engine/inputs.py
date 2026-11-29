@@ -176,6 +176,8 @@ class PatientContext(_In):
     pregnant: bool | None = None
     #: False when stored patient history could not be fetched (FHIR down): only drafts are present.
     history_available: bool = True
+    #: False when laboratory/vital-sign results could not be fetched (distinct from "none on file").
+    labs_available: bool = True
 
 
 class EngineInput(_In):

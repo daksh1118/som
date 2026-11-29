@@ -8,7 +8,7 @@ from typing import Any, Protocol
 
 from knowledge_base.domain import Severity
 from knowledge_base.memory import InMemoryKB
-from services.common.hashing import content_hash
+from services.common.hashing import sha256_hex
 from services.normalizer.models import ResolutionStatus
 from services.rule_engine.inputs import EngineInput, MedicationEntry
 from services.rule_engine.policy import CheckPolicy
@@ -105,14 +105,26 @@ def make_finding(
     """Build a finding with a deterministic id."""
     med_list = sorted({m.entry_id: m for m in meds}.values(), key=lambda m: m.entry_id)
     ings = tuple(sorted(set(ingredient_ids)))
-    fid = content_hash({"c": code.value, "k": kind, "r": rule_ref, "m": [m.entry_id for m in med_list], "i": ings})
-    return Finding(
+    # Unit/record separators cannot occur in ids, so the joined form is unambiguous (and far
+    # cheaper than canonical JSON on the hot path).
+    fid = sha256_hex("\x1e".join((code.value, kind, rule_ref, "\x1f".join(m.entry_id for m in med_list),
+                                    "\x1f".join(ings))))
+    text = summary(text)
+    if len(text) > SUMMARY_MAX:  # pragma: no cover - summary() guarantees this; kept as an explicit invariant
+        raise ValueError("finding summary exceeds card limit")
+    # model_construct: every field is produced here from already-validated, statically typed
+    # values. Re-validating ~300 objects per check was the largest cost on the 20 ms path.
+    # API serialisation validates on the way out.
+    return Finding.model_construct(
         id=fid[:24],
         check_code=code,
         kind=kind,
         severity=severity,
-        summary=summary(text),
-        medicines=tuple(FindingMedicine(entry_id=m.entry_id, display=m.display, activity=m.activity) for m in med_list),
+        summary=text,
+        medicines=tuple(
+            FindingMedicine.model_construct(entry_id=m.entry_id, display=m.display, activity=m.activity)
+            for m in med_list
+        ),
         ingredient_ids=ings,
         rule_ref=rule_ref,
         source_ref=source_ref,

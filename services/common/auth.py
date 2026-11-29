@@ -43,6 +43,8 @@ class Principal(BaseModel):
     roles: frozenset[Role] = Field(default_factory=frozenset)
     facility_ids: frozenset[str] = Field(default_factory=frozenset)
     scopes: frozenset[str] = Field(default_factory=frozenset)
+    #: SMART ``fhirUser`` claim, e.g. ``Practitioner/123`` (matched against CareTeam participants).
+    fhir_user: str | None = None
 
     def has_role(self, role: Role) -> bool:
         """True if the principal holds ``role``."""
@@ -73,12 +75,14 @@ def principal_from_claims(claims: Mapping[str, Any]) -> Principal:
     roles = frozenset(Role(r) for r in raw_roles if r in Role._value2member_map_)
     facilities = claims.get("facility_ids", [])
     scope = claims.get("scope", "")
+    fhir_user = claims.get("fhirUser")
     return Principal(
         user_id=sub,
         tenant_id=tenant,
         roles=roles,
         facility_ids=frozenset(str(f) for f in facilities) if isinstance(facilities, list) else frozenset(),
         scopes=frozenset(scope.split()) if isinstance(scope, str) else frozenset(),
+        fhir_user=fhir_user if isinstance(fhir_user, str) else None,
     )
 
 

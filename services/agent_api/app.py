@@ -1,0 +1,234 @@
+"""FastAPI application: ``/v1`` checks + normalise, health probes, RFC 9457 errors.
+
+Run: ``uvicorn services.agent_api.app:create_app --factory`` (Gunicorn in deployment).
+CDS Hooks routes, clinician actions, KB admin and analytics are added in Phase 4.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, Any
+
+from fastapi import Depends, FastAPI, Header, Request
+from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.asyncio import Redis
+from sqlalchemy import text
+
+from knowledge_base.memory import InMemoryKB
+from knowledge_base.registry import KBRegistry, ReleaseWatcher
+from knowledge_base.repository import KBReleaseRepository
+from services.agent_api import persistence
+from services.agent_api.schemas import CheckRequest, CheckResponse, NormalizeRequest, ReadinessReport
+from services.agent_api.workflow import AppState, CheckWorkflow
+from services.common.auth import CLINICAL_ROLES, Principal, Role, TokenVerifier, can_access_patient, require_any_role
+from services.common.config import Settings, get_settings
+from services.common.db import create_engine, session_factory
+from services.common.errors import (
+    AuthenticationError,
+    AuthorizationError,
+    DependencyUnavailableError,
+    NotFoundError,
+    ValidationFailedError,
+)
+from services.common.http import install_problem_handlers
+from services.common.logs import configure_logging, get_logger
+from services.common.tracing import configure_tracing
+from services.context.access import FacilityResolver, FhirCareTeamResolver
+from services.context.cache import RedisCache
+from services.context.fhir_client import FHIRClient
+from services.context.service import ContextService
+from services.normalizer.models import NormalisationResult
+from services.rule_engine.policy import load_policy
+from services.rule_engine.version import ENGINE_VERSION
+
+log = get_logger(__name__)
+_bearer = HTTPBearer(auto_error=False)
+IDEMPOTENCY_HEADER = "Idempotency-Key"
+
+
+def _state(request: Request) -> AppState:
+    state: AppState = request.app.state.som
+    return state
+
+
+async def get_principal(
+    request: Request, creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
+) -> Principal:
+    """Verify the bearer token (Keycloak / SMART)."""
+    if creds is None or creds.scheme.lower() != "bearer":
+        raise AuthenticationError("Bearer token required.")
+    verifier: TokenVerifier = request.app.state.verifier
+    return verifier.verify(creds.credentials)
+
+
+async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
+    """Construct production dependencies. Returns (state, closables)."""
+    settings.assert_safe_for_environment()
+    policy = load_policy()
+    registry = KBRegistry(allow_synthetic=settings.kb.allow_synthetic)
+    engine = create_engine(settings.database)
+    sessions = session_factory(engine)
+    redis = Redis.from_url(settings.redis.url.get_secret_value())
+    cache = RedisCache(redis)
+    fhir = FHIRClient(settings.fhir)
+    context = ContextService(
+        fhir,
+        cache,
+        settings.fhir,
+        ttl_s=settings.redis.context_ttl_s,
+        hash_key=settings.telemetry.patient_id_hash_key.get_secret_value(),
+        lab_loinc=(*policy.policy.renal.creatinine_loinc, *policy.policy.renal.weight_loinc),
+    )
+    access = FhirCareTeamResolver(fhir) if settings.access.care_relationship == "fhir_careteam" else FacilityResolver()
+    state = AppState(
+        settings=settings,
+        registry=registry,
+        policy=policy,
+        context=context,
+        access=access,
+        cache=cache,
+        sessions=sessions,
+    )
+    state.fhir = fhir  # type: ignore[attr-defined]  # readiness probe
+    return state, [fhir.aclose, redis.aclose, engine.dispose]
+
+
+def create_app(state: AppState | None = None, verifier: TokenVerifier | None = None) -> FastAPI:  # noqa: PLR0915
+    """Application factory. Tests pass ``state``; production builds it in the lifespan."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        closables: list[Any] = []
+        watcher_task: asyncio.Task[None] | None = None
+        if state is None:
+            settings = get_settings()
+            configure_logging(
+                settings.telemetry.log_level,
+                json_output=settings.telemetry.log_json,
+                hash_key=settings.telemetry.patient_id_hash_key.get_secret_value(),
+            )
+            configure_tracing(settings.telemetry.service_name, settings.telemetry.otlp_endpoint, ENGINE_VERSION)
+            built, closables = await build_state(settings)
+            app.state.som = built
+            app.state.verifier = verifier or TokenVerifier(settings.auth)
+            if settings.kb.source == "directory":
+                built.registry.load_directory(settings.kb.bundle_dir)
+            elif built.sessions is not None:
+                repo = KBReleaseRepository(allow_synthetic=settings.kb.allow_synthetic)
+                factory = built.sessions
+
+                async def fetch() -> uuid.UUID | None:
+                    async with factory() as s:
+                        return await repo.active_release_id(s)
+
+                async def build(rid: uuid.UUID) -> InMemoryKB:
+                    async with factory() as s:
+                        return InMemoryKB.from_bundle(await repo.load_bundle(s, rid), str(rid))
+
+                watcher = ReleaseWatcher(built.registry, fetch, build, settings.kb.reload_poll_seconds)
+                await watcher.refresh_once()
+                watcher_task = asyncio.create_task(watcher.run())
+        else:
+            app.state.som = state
+            app.state.verifier = verifier
+        yield
+        if watcher_task is not None:
+            watcher_task.cancel()
+        for close in closables:
+            await close()
+
+    app = FastAPI(
+        title="SOM Polypharmacy Safety Agent",
+        version=ENGINE_VERSION,
+        lifespan=lifespan,
+        description="Clinical decision support for qualified clinicians. Identifies potential medication-related "
+        "problems for review; does not diagnose, prescribe or replace clinical judgement.",
+    )
+    install_problem_handlers(app)
+
+    @app.get("/health/live", tags=["health"])
+    async def live() -> dict[str, str]:
+        return {"status": "live"}
+
+    @app.get("/health/ready", tags=["health"], response_model=ReadinessReport)
+    async def ready(request: Request) -> JSONResponse:
+        s = _state(request)
+        kb = s.registry.status()
+        components: dict[str, Any] = {
+            "kb": {"ok": kb.loaded, "version": kb.version, "synthetic": kb.synthetic, "last_error": kb.last_error}
+        }
+        db_ok = False
+        if s.sessions is not None:
+            try:
+                async with s.sessions() as session:
+                    await asyncio.wait_for(session.execute(text("SELECT 1")), timeout=1.0)
+                db_ok = True
+            except Exception:  # noqa: BLE001
+                db_ok = False
+        components["db"] = {"ok": db_ok}
+        fhir = getattr(s, "fhir", None)
+        fhir_ok = await fhir.capability() if fhir is not None else False
+        components["fhir"] = {"ok": fhir_ok}
+        ok = kb.loaded and db_ok and fhir_ok
+        return JSONResponse(
+            status_code=200 if ok else 503,
+            content=ReadinessReport(ready=ok, components=components).model_dump(mode="json"),
+        )
+
+    @app.post("/v1/checks", tags=["checks"], response_model=CheckResponse)
+    async def create_check(
+        body: CheckRequest,
+        request: Request,
+        principal: Annotated[Principal, Depends(get_principal)],
+        idempotency_key: Annotated[str | None, Header(alias=IDEMPOTENCY_HEADER, max_length=128)] = None,
+    ) -> CheckResponse:
+        """Run a medication-safety check over draft orders + the patient's stored records."""
+        if not idempotency_key:
+            raise ValidationFailedError("Idempotency-Key header is required.")
+        return await CheckWorkflow(_state(request)).run(principal, body, idempotency_key)
+
+    @app.get("/v1/checks/{check_id}", tags=["checks"], response_model=CheckResponse)
+    async def get_check(
+        check_id: uuid.UUID, request: Request, principal: Annotated[Principal, Depends(get_principal)]
+    ) -> CheckResponse:
+        """Full stored result, including NOT_PERFORMED checks and reasons."""
+        require_any_role(principal, {*CLINICAL_ROLES, Role.AUDITOR})
+        s = _state(request)
+        if s.sessions is None:
+            raise DependencyUnavailableError("db", "Check results store unavailable.")
+        async with s.sessions() as session, session.begin():
+            await persistence.set_tenant(session, principal.tenant_id)
+            row = await persistence.load_check_run(session, check_id)
+            if row is None:
+                raise NotFoundError("Check not found.")
+            if row.requested_by != principal.user_id and not principal.has_role(Role.AUDITOR):
+                fetched = await s.context.get(principal.tenant_id, row.patient_ref, s.clock())
+                if fetched.patient is None:
+                    raise DependencyUnavailableError("fhir", "Cannot verify access to this patient right now.")
+                ctx = await s.access.resolve(principal, row.patient_ref, fetched.patient)
+                if not can_access_patient(principal, ctx):
+                    raise AuthorizationError("Caller has no care relationship with this patient.")
+            await persistence.record_read(
+                session, principal.tenant_id, check_id, row.patient_ref, principal.user_id, s.clock()
+            )
+            return CheckResponse.model_validate(row.result_json)
+
+    @app.post("/v1/normalize", tags=["normalise"], response_model=NormalisationResult)
+    async def normalize(
+        body: NormalizeRequest, request: Request, principal: Annotated[Principal, Depends(get_principal)]
+    ) -> NormalisationResult:
+        """Product text/code → KB candidates with confidence (for the UI's selection step)."""
+        require_any_role(principal, {*CLINICAL_ROLES, Role.SYSTEM})
+        s = _state(request)
+        kb = s.registry.current()
+        t0 = time.perf_counter()
+        res = s.normaliser(kb).resolve(text=body.text, code=body.code, strength=body.strength)
+        log.info("normalise.done", status=res.status.value, ms=round((time.perf_counter() - t0) * 1000, 2))
+        return res
+
+    return app
