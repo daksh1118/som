@@ -57,3 +57,20 @@ Requirement ids: `SPEC-*` cite sections of the specification (`prompt.md`). The 
 | SPEC-SEC RBAC + ABAC (role, facility, care relationship) | ADR-0008 | `context/access.py`, `workflow._context` | `test_api::test_no_care_relationship_is_403`, `::test_system_role_skips_care_team`, `::test_non_clinical_roles_cannot_run_checks`, `integration::test_reader_needs_care_relationship` |
 | SPEC-DEG FHIR down → drafts only + banner; KB not loaded → 503; DB down → result returned | — | `workflow.py` | `chaos/test_degradation_matrix.py` |
 | SPEC-HEALTH ready = KB + FHIR + DB | — | `app.ready` | `test_api::test_health`, `test_app_lifespan` |
+
+## Phase 4: CDS Hooks, prioritisation, clinician actions, analytics
+
+| Requirement | Design | Code | Tests |
+|---|---|---|---|
+| SPEC-S7 final severity = f(base, eGFR < 30, age ≥ 80, evidence labels) | ADR-0010 | `rule_engine/prioritise.py`, policy `prioritisation` | `unit/test_prioritise.py` (`test_age_modifier_*`, `test_egfr_modifier_*`, property test) |
+| SPEC-S7 tiers INTERRUPTIVE / PASSIVE / INFO | ADR-0010 | `prioritise._tier` | `test_prioritise::test_tier_rules`, `::test_policy_switches` |
+| SPEC-S7 de-duplication of overlapping findings | ADR-0010 | `prioritise` groups | `test_prioritise::test_groups_overlapping_findings_one_primary` |
+| SPEC-S7 suppression of same-clinician overrides within N days, kept in audit | ADR-0010 | `persistence.recent_override_keys`, `workflow._override_keys` | `test_prioritise::test_suppression_*`, `integration/test_phase4_pg::test_actions_validation_replay_and_suppression` |
+| SPEC-P7 only high-severity patient-relevant alerts interrupt | ADR-0010 | `cds_hooks.cards_for` | `contract/test_cds_hooks::test_order_sign_with_full_prefetch`, `::test_order_select_focuses_on_selection` |
+| SPEC-API CDS Hooks discovery, order-select, order-sign, prefetch | — | `agent_api/cds_hooks.py` | `contract/test_cds_hooks.py` |
+| SPEC-CARD summary, severity, tier, medicines + evidence labels, rule id, KB version, source, suggested actions, override reasons | ADR-0010 | `cds_hooks._finding_card` | `test_cds_hooks::assert_card_contract`, `::test_order_sign_with_full_prefetch` |
+| SPEC-P3 never block prescribing; never silent | ADR-0010 | `cds_hooks._run`, `unavailable_card` | `test_cds_hooks::test_kb_not_loaded_returns_unavailable_card_not_error` |
+| SPEC-S10 ACCEPT / OVERRIDE (coded + free text) / MODIFY_ORDER | ADR-0010 | `routes_admin.act`, `persistence.record_action`, CDS feedback | `test_phase4_pg::test_actions_*`, `::test_cds_feedback_stored_as_action` |
+| SPEC-API GET /v1/analytics/overrides per rule, per department | — | `persistence.override_analytics` | `test_phase4_pg::test_override_analytics` |
+| SPEC-API POST /v1/kb/releases, /activate (pharmacist approval) | ADR-0011 | `routes_admin` KB routes | `test_phase4_pg::test_kb_admin_api`, `::test_app_role_cannot_write_kb` |
+| SPEC-S1 events → background recheck, notify only new/worsened; idempotent consumers | ADR-0011 | `event_worker/worker.py` | `unit/test_worker.py` |

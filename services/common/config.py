@@ -67,9 +67,6 @@ class ClinicalThresholds(BaseModel):
     normaliser_min_confidence: ConfiguredThreshold = _t("0.85", "1", f"{SPEC_REF} §S4")
     normaliser_ambiguity_margin: ConfiguredThreshold = _t(
         "0.05", "1", "ADR-0005: runner-up within margin forces clinician selection; TODO(clinical-review)")
-    override_suppression_window: ConfiguredThreshold = _t("30", "d", f"{SPEC_REF} §S7 (N days; TODO(clinical-review))")
-    very_old_age_modifier: ConfiguredThreshold = _t("80", "a", f"{SPEC_REF} §S7")
-    low_egfr_modifier: ConfiguredThreshold = _t("30", "mL/min/{1.73_m2}", f"{SPEC_REF} §S7")
 
 
 class DatabaseSettings(BaseModel):
@@ -81,6 +78,8 @@ class DatabaseSettings(BaseModel):
     pool_size: int = Field(default=10, ge=1)
     max_overflow: int = Field(default=10, ge=0)
     statement_timeout_ms: int = Field(default=5_000, ge=100)
+    #: Separate login for KB import/activation (member of som_kb_admin). Unset → KB admin API disabled.
+    kb_admin_url: SecretStr | None = None
 
 
 class KBSettings(BaseModel):
@@ -137,6 +136,28 @@ class AccessSettings(BaseModel):
     care_relationship: str = Field(default="fhir_careteam", pattern="^(fhir_careteam|facility)$")
 
 
+class CDSClient(BaseModel):
+    """A trusted CDS Hooks client (EHR). Its JWTs are verified against ``jwks_url``."""
+
+    model_config = ConfigDict(frozen=True)
+
+    tenant_id: str
+    jwks_url: str
+
+
+class CDSSettings(BaseModel):
+    """CDS Hooks 2.0 service settings."""
+
+    model_config = ConfigDict(frozen=True)
+
+    #: issuer (``iss``) → client. Set via SOM_CDS__CLIENTS='{"https://ehr.example": {...}}'.
+    clients: dict[str, CDSClient] = Field(default_factory=dict)
+    #: Expected JWT audience: this service's discovery URL.
+    audience: str = "http://localhost:8000/cds-services"
+    #: SMART app URL for "open alert detail" links on cards.
+    app_url: str = "http://localhost:5173/launch"
+
+
 class TelemetrySettings(BaseModel):
     """Logging and tracing settings."""
 
@@ -180,6 +201,7 @@ class Settings(BaseSettings):
     fhir: FHIRSettings = FHIRSettings()
     redis: RedisSettings = RedisSettings()
     access: AccessSettings = AccessSettings()
+    cds: CDSSettings = CDSSettings()
     thresholds: ClinicalThresholds = ClinicalThresholds()
 
     def assert_safe_for_environment(self) -> None:

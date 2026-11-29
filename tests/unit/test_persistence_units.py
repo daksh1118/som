@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.schema import CreateIndex, CreateTable
 
 from services.agent_api.app import get_principal
 from services.agent_api.audit import GENESIS, entry_hash
@@ -28,19 +28,20 @@ def test_entry_hash_deterministic_and_chained() -> None:
     assert entry_hash(a, 2, "t", AT, {"x": 1}) != entry_hash(GENESIS, 2, "t", AT, {"x": 1})
 
 
-def test_migration_0002_ddl_matches_models() -> None:
+def test_migrations_cover_every_app_table() -> None:
+    """0002 creates every app table; later revisions only ALTER. The live-DB drift test
+    (tests/integration/test_migrations.py) is the authoritative model ↔ schema check."""
     spec = importlib.util.spec_from_file_location("m0002", REPO / "migrations" / "versions" / "0002_app_schema.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    d = postgresql.dialect()  # type: ignore[no-untyped-call]
-    expected: list[str] = []
-    for t in AppBase.metadata.sorted_tables:
-        expected.append(" ".join(str(CreateTable(t).compile(dialect=d)).split()))
-        expected.extend(" ".join(str(CreateIndex(ix).compile(dialect=d)).split()) for ix in t.indexes)
-    # Table.indexes is a set (hash-seed dependent order): compare as sorted statement lists.
-    assert sorted(" ".join(s.split()) for s in module.DDL) == sorted(expected)
-    assert set(module.RLS_TABLES) == {t.name for t in AppBase.metadata.sorted_tables}
+    created = {stmt.split("CREATE TABLE app.")[1].split()[0] for stmt in module.DDL if "CREATE TABLE app." in stmt}
+    assert created == {t.name for t in AppBase.metadata.sorted_tables}
+    assert set(module.RLS_TABLES) == created
+    sql = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head", "--sql"], cwd=REPO,
+                         capture_output=True, text=True, check=True).stdout
+    assert "ALTER TABLE app.finding ADD COLUMN suppression_key" in sql
+    assert "ck_clinician_action_override_reason" in sql
 
 
 def test_database_down_returns_unrecorded_result() -> None:

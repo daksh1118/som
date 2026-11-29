@@ -21,8 +21,8 @@ from decimal import Decimal
 from knowledge_base.domain import RenalMetric, RenalRule
 from services.normalizer.units import UnsupportedUnitError, convert, creatinine_mg_dl
 from services.rule_engine.checks.base import CheckContext, ingredient_name, make_finding, med_scope, result
-from services.rule_engine.inputs import MedicationEntry, Observation
-from services.rule_engine.policy import threshold_days
+from services.rule_engine.inputs import EngineInput, MedicationEntry, Observation
+from services.rule_engine.policy import CheckPolicy, threshold_days
 from services.rule_engine.renal_function import RenalInputError, ckd_epi_2021, cockcroft_gault
 from services.rule_engine.results import CheckCode, CheckResult, Finding
 
@@ -41,12 +41,18 @@ def _latest(
     ctx: CheckContext, codes: tuple[str, ...], max_age_days: Decimal, *, kind: str
 ) -> tuple[_Lab | None, list[str]]:
     """Most recent usable observation converted by ``kind`` ('creatinine' mg/dL or 'weight' kg)."""
-    pol = ctx.policy.renal
-    as_of = ctx.inp.as_of
+    return _latest_obs(ctx.inp, ctx.policy, codes, max_age_days, kind=kind)
+
+
+def _latest_obs(
+    inp: EngineInput, policy: CheckPolicy, codes: tuple[str, ...], max_age_days: Decimal, *, kind: str
+) -> tuple[_Lab | None, list[str]]:
+    pol = policy.renal
+    as_of = inp.as_of
     window = dt.timedelta(days=float(max_age_days))
     reasons: list[str] = []
     usable: list[_Lab] = []
-    candidates = [o for o in ctx.inp.patient.observations if o.code in codes]
+    candidates = [o for o in inp.patient.observations if o.code in codes]
     for o in candidates:
         if o.status not in pol.accepted_observation_status or o.effective > as_of:
             continue
@@ -62,6 +68,21 @@ def _latest(
         reasons.append(f"No usable {kind} within {max_age_days} days ({state}).")
         return None, reasons
     return max(usable, key=lambda lab: (lab.effective, lab.value)), reasons
+
+
+def current_egfr(inp: EngineInput, policy: CheckPolicy) -> Decimal | None:
+    """CKD-EPI 2021 eGFR from the same creatinine selection C05 uses (None if not computable)."""
+    p = inp.patient
+    if not p.labs_available or p.age_years is None or p.age_years < policy.age_bands.adult_from.value:
+        return None
+    creat, _ = _latest_obs(inp, policy, policy.renal.creatinine_loinc, threshold_days(policy.renal.creatinine_max_age),
+                           kind="creatinine")
+    if creat is None:
+        return None
+    try:
+        return ckd_epi_2021(creat.value, p.age_years, p.sex)
+    except RenalInputError:
+        return None
 
 
 def _convert(o: Observation, kind: str) -> Decimal | None:

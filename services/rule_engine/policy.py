@@ -93,6 +93,40 @@ class DosePolicy(_P):
     source_ref: str
 
 
+class SeverityModifier(_P):
+    """Escalate a finding's severity by ``steps`` when a patient condition holds (S7)."""
+
+    name: str
+    condition: Annotated[str, StringConstraints(pattern=r"^(age_gte|egfr_lt)$")]
+    threshold: ConfiguredThreshold
+    steps: int = Field(ge=1, le=1)
+    applies_to_checks: tuple[str, ...]
+
+
+class OverrideReason(_P):
+    """A coded override reason offered to clinicians (CDS Hooks ``overrideReasons``)."""
+
+    code: Annotated[str, StringConstraints(pattern=r"^[a-z0-9\-]{2,64}$")]
+    display: str
+
+
+class PrioritisationPolicy(_P):
+    """S7: severity modifiers, tiering, suppression and override reasons."""
+
+    modifiers: tuple[SeverityModifier, ...] = ()
+    #: Escalation never goes beyond this severity (the engine never invents a contraindication).
+    escalation_cap: Severity = Severity.MAJOR
+    #: Labels counted as "confirmed or draft" for the INTERRUPTIVE rule.
+    interruptive_labels: tuple[ActivityLabel, ...]
+    #: An interruptive card must involve at least one medicine being prescribed now...
+    interruptive_requires_draft: bool = True
+    #: ...except contraindicated findings among existing medicines, when this is true.
+    interrupt_existing_contraindicated: bool = True
+    override_suppression_window: ConfiguredThreshold
+    override_reasons: tuple[OverrideReason, ...] = Field(min_length=1)
+    source_ref: str
+
+
 class CheckPolicy(_P):
     """Root policy document (``knowledge_base/rules/check_policy.yaml``)."""
 
@@ -105,6 +139,7 @@ class CheckPolicy(_P):
     allergy: AllergyPolicy
     renal: RenalPolicy
     dose: DosePolicy
+    prioritisation: PrioritisationPolicy
 
 
 class LoadedPolicy(_P):

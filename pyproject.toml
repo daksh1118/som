@@ -25,6 +25,7 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-http>=1.28",
     "prometheus-client>=0.21",
     "redis>=5.2",
+    "aiokafka>=0.12",
 ]
 
 [dependency-groups]
@@ -92,7 +93,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["^web/", "^infra/"]
 
 [[tool.mypy.overrides]]
-module = ["alembic.*"]
+module = ["alembic.*", "aiokafka.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]
@@ -115,6 +116,8 @@ filterwarnings = ["error::DeprecationWarning:services.*", "error::DeprecationWar
 
 [tool.coverage.run]
 branch = true
+# SQLAlchemy asyncio runs DB calls through greenlets; trace them too.
+concurrency = ["thread", "greenlet"]
 source = ["services", "knowledge_base"]
 omit = ["*/__main__.py"]
 

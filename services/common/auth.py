@@ -45,6 +45,8 @@ class Principal(BaseModel):
     scopes: frozenset[str] = Field(default_factory=frozenset)
     #: SMART ``fhirUser`` claim, e.g. ``Practitioner/123`` (matched against CareTeam participants).
     fhir_user: str | None = None
+    #: Department / unit claim (override analytics only; never used for authorisation).
+    department: str | None = None
 
     def has_role(self, role: Role) -> bool:
         """True if the principal holds ``role``."""
@@ -76,6 +78,7 @@ def principal_from_claims(claims: Mapping[str, Any]) -> Principal:
     facilities = claims.get("facility_ids", [])
     scope = claims.get("scope", "")
     fhir_user = claims.get("fhirUser")
+    department = claims.get("department")
     return Principal(
         user_id=sub,
         tenant_id=tenant,
@@ -83,6 +86,7 @@ def principal_from_claims(claims: Mapping[str, Any]) -> Principal:
         facility_ids=frozenset(str(f) for f in facilities) if isinstance(facilities, list) else frozenset(),
         scopes=frozenset(scope.split()) if isinstance(scope, str) else frozenset(),
         fhir_user=fhir_user if isinstance(fhir_user, str) else None,
+        department=department if isinstance(department, str) else None,
     )
 
 

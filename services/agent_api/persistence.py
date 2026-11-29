@@ -6,13 +6,14 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import case, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.agent_api import audit
-from services.agent_api.db_models import CheckRunRow, FhirOutboxRow, FindingRow, IdempotencyRow
+from services.agent_api.db_models import CheckRunRow, ClinicianActionRow, FhirOutboxRow, FindingRow, IdempotencyRow
 from services.agent_api.fhir_out import check_bundle
 from services.rule_engine.inputs import EngineInput
+from services.rule_engine.prioritise import Alert
 from services.rule_engine.results import EngineResult
 
 
@@ -34,8 +35,10 @@ async def save_check_run(
     response: dict[str, Any],
     started_at: dt.datetime,
     duration_ms: int,
+    alerts: tuple[Alert, ...] = (),
+    department: str | None = None,
 ) -> None:
-    """Persist everything needed to reproduce and audit the check."""
+    """Persist everything needed to reproduce and audit the check (incl. S7 tiers)."""
     session.add(
         CheckRunRow(
             id=check_run_id,
@@ -55,11 +58,14 @@ async def save_check_run(
             duration_ms=duration_ms,
             status="complete" if result.complete else "incomplete",
             result_json=response,
+            department=department,
         )
     )
     await session.flush()
     labels = {m.entry_id: m.activity.value for m in inp.medications}
+    by_id = {a.finding_id: a for a in alerts}
     for f in result.findings:
+        alert = by_id.get(f.id)
         session.add(
             FindingRow(
                 id=uuid.uuid5(check_run_id, f.id),
@@ -69,7 +75,9 @@ async def save_check_run(
                 check_code=f.check_code.value,
                 kind=f.kind,
                 severity=f.severity.value,
-                tier=None,
+                tier=alert.tier.value if alert else None,
+                final_severity=alert.final_severity.value if alert else None,
+                suppression_key=alert.suppression_key if alert else None,
                 ingredients=list(f.ingredient_ids),
                 evidence_labels={m.entry_id: labels.get(m.entry_id, m.activity.value) for m in f.medicines},
                 payload_json=f.model_dump(mode="json"),
@@ -140,3 +148,149 @@ async def save_idempotent(
         )
     )
     await session.flush()
+
+
+async def recent_override_keys(session: AsyncSession, patient_ref: str, user_id: str, since: dt.datetime) -> set[str]:
+    """Suppression keys this clinician overrode for this patient since ``since`` (tenant via RLS)."""
+    rows = await session.scalars(
+        select(FindingRow.suppression_key)
+        .join(ClinicianActionRow, ClinicianActionRow.finding_id == FindingRow.id)
+        .join(CheckRunRow, CheckRunRow.id == FindingRow.check_run_id)
+        .where(
+            ClinicianActionRow.action == "override",
+            ClinicianActionRow.user_id == user_id,
+            ClinicianActionRow.at >= since,
+            CheckRunRow.patient_ref == patient_ref,
+            FindingRow.suppression_key.is_not(None),
+        )
+    )
+    return {k for k in rows if k}
+
+
+async def load_finding(session: AsyncSession, finding_id: uuid.UUID) -> tuple[FindingRow, CheckRunRow] | None:
+    """A finding with its check run (tenant via RLS)."""
+    row = (
+        await session.execute(
+            select(FindingRow, CheckRunRow)
+            .join(CheckRunRow, CheckRunRow.id == FindingRow.check_run_id)
+            .where(FindingRow.id == finding_id)
+        )
+    ).first()
+    return (row[0], row[1]) if row else None
+
+
+async def record_action(
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    finding: FindingRow,
+    patient_ref: str,
+    user_id: str,
+    department: str | None,
+    action: str,
+    reason_code: str | None,
+    comment: str | None,
+    at: dt.datetime,
+) -> uuid.UUID:
+    """Store a clinician action and audit it (the comment is stored, never put in the audit event)."""
+    action_id = uuid.uuid4()
+    session.add(
+        ClinicianActionRow(
+            id=action_id,
+            tenant_id=tenant_id,
+            finding_id=finding.id,
+            user_id=user_id,
+            action=action,
+            override_reason_code=reason_code,
+            comment=comment,
+            department=department,
+            at=at,
+        )
+    )
+    await session.flush()
+    await audit.append(
+        session,
+        tenant_id,
+        {
+            "type": f"finding.{action}",
+            "finding_id": str(finding.id),
+            "check_run_id": str(finding.check_run_id),
+            "patient_ref": patient_ref,
+            "user": user_id,
+            "reason": reason_code,
+            "check_code": finding.check_code,
+            "kind": finding.kind,
+        },
+        at,
+    )
+    return action_id
+
+
+async def override_analytics(session: AsyncSession, since: dt.datetime, until: dt.datetime) -> list[dict[str, Any]]:
+    """Per rule and department: alerts shown (interruptive/passive), overrides, accepts, override rate.
+
+    Shown alerts are attributed to the requesting clinician's department; actions to the actor's.
+    """
+    shown = (
+        await session.execute(
+            select(
+                FindingRow.check_code,
+                FindingRow.kind,
+                CheckRunRow.department,
+                func.count().label("shown"),
+                func.sum(case((FindingRow.tier == "interruptive", 1), else_=0)).label("interruptive"),
+            )
+            .join(CheckRunRow, CheckRunRow.id == FindingRow.check_run_id)
+            .where(
+                CheckRunRow.started_at >= since,
+                CheckRunRow.started_at <= until,
+                FindingRow.tier.in_(("interruptive", "passive")),
+            )
+            .group_by(FindingRow.check_code, FindingRow.kind, CheckRunRow.department)
+        )
+    ).all()
+    acted = (
+        await session.execute(
+            select(
+                FindingRow.check_code,
+                FindingRow.kind,
+                ClinicianActionRow.department,
+                ClinicianActionRow.action,
+                func.count().label("n"),
+            )
+            .join(FindingRow, FindingRow.id == ClinicianActionRow.finding_id)
+            .where(ClinicianActionRow.at >= since, ClinicianActionRow.at <= until)
+            .group_by(FindingRow.check_code, FindingRow.kind, ClinicianActionRow.department, ClinicianActionRow.action)
+        )
+    ).all()
+    table: dict[tuple[str, str, str | None], dict[str, Any]] = {}
+    for code, kind, dept, n, interruptive in shown:
+        table[(code, kind, dept)] = {
+            "check_code": code,
+            "kind": kind,
+            "department": dept,
+            "shown": int(n),
+            "interruptive": int(interruptive or 0),
+            "override": 0,
+            "accept": 0,
+            "modify": 0,
+        }
+    for code, kind, dept, action, n in acted:
+        row = table.setdefault(
+            (code, kind, dept),
+            {
+                "check_code": code,
+                "kind": kind,
+                "department": dept,
+                "shown": 0,
+                "interruptive": 0,
+                "override": 0,
+                "accept": 0,
+                "modify": 0,
+            },
+        )
+        row[action] += int(n)
+    for row in table.values():
+        decided = row["override"] + row["accept"] + row["modify"]
+        row["override_rate"] = round(row["override"] / decided, 4) if decided else None
+    return sorted(table.values(), key=lambda r: (r["check_code"], r["kind"], r["department"] or ""))

@@ -15,21 +15,20 @@ from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from redis.asyncio import Redis
 from sqlalchemy import text
 
 from knowledge_base.memory import InMemoryKB
 from knowledge_base.registry import KBRegistry, ReleaseWatcher
 from knowledge_base.repository import KBReleaseRepository
-from services.agent_api import persistence
+from services.agent_api import cds_hooks, persistence, routes_admin
+from services.agent_api.deps import get_principal
 from services.agent_api.schemas import CheckRequest, CheckResponse, NormalizeRequest, ReadinessReport
 from services.agent_api.workflow import AppState, CheckWorkflow
 from services.common.auth import CLINICAL_ROLES, Principal, Role, TokenVerifier, can_access_patient, require_any_role
 from services.common.config import Settings, get_settings
 from services.common.db import create_engine, session_factory
 from services.common.errors import (
-    AuthenticationError,
     AuthorizationError,
     DependencyUnavailableError,
     NotFoundError,
@@ -46,24 +45,15 @@ from services.normalizer.models import NormalisationResult
 from services.rule_engine.policy import load_policy
 from services.rule_engine.version import ENGINE_VERSION
 
+__all__ = ["build_state", "create_app", "get_principal"]
+
 log = get_logger(__name__)
-_bearer = HTTPBearer(auto_error=False)
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 
 
 def _state(request: Request) -> AppState:
     state: AppState = request.app.state.som
     return state
-
-
-async def get_principal(
-    request: Request, creds: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)]
-) -> Principal:
-    """Verify the bearer token (Keycloak / SMART)."""
-    if creds is None or creds.scheme.lower() != "bearer":
-        raise AuthenticationError("Bearer token required.")
-    verifier: TokenVerifier = request.app.state.verifier
-    return verifier.verify(creds.credentials)
 
 
 async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
@@ -95,7 +85,12 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
         sessions=sessions,
     )
     state.fhir = fhir  # type: ignore[attr-defined]  # readiness probe
-    return state, [fhir.aclose, redis.aclose, engine.dispose]
+    closables: list[Any] = [fhir.aclose, redis.aclose, engine.dispose]
+    if settings.database.kb_admin_url is not None:
+        kb_engine = create_engine(settings.database.model_copy(update={"url": settings.database.kb_admin_url}))
+        state.kb_sessions = session_factory(kb_engine)
+        closables.append(kb_engine.dispose)
+    return state, closables
 
 
 def create_app(state: AppState | None = None, verifier: TokenVerifier | None = None) -> FastAPI:  # noqa: PLR0915
@@ -116,6 +111,7 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
             built, closables = await build_state(settings)
             app.state.som = built
             app.state.verifier = verifier or TokenVerifier(settings.auth)
+            app.state.cds_verifier = cds_hooks.CDSClientVerifier(settings.cds)
             if settings.kb.source == "directory":
                 built.registry.load_directory(settings.kb.bundle_dir)
             elif built.sessions is not None:
@@ -136,6 +132,9 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
         else:
             app.state.som = state
             app.state.verifier = verifier
+            app.state.cds_verifier = getattr(app.state, "cds_verifier", None) or cds_hooks.CDSClientVerifier(
+                state.settings.cds
+            )
         yield
         if watcher_task is not None:
             watcher_task.cancel()
@@ -150,6 +149,8 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
         "problems for review; does not diagnose, prescribe or replace clinical judgement.",
     )
     install_problem_handlers(app)
+    app.include_router(cds_hooks.build_router())
+    app.include_router(routes_admin.build_router())
 
     @app.get("/health/live", tags=["health"])
     async def live() -> dict[str, str]:

@@ -15,7 +15,7 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Index, Integer, MetaData, String, Text, text
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, MetaData, String, Text, text
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -57,13 +57,18 @@ class CheckRunRow(AppBase):
     duration_ms: Mapped[int] = mapped_column(Integer)
     status: Mapped[str] = mapped_column(String(16))
     result_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    department: Mapped[str | None] = mapped_column(String(128))
 
 
 class FindingRow(AppBase):
     """``app.finding``."""
 
     __tablename__ = "finding"
-    __table_args__ = (Index("ix_finding_run", "check_run_id"), Index("ix_finding_key", "tenant_id", "finding_key"))
+    __table_args__ = (
+        Index("ix_finding_run", "check_run_id"),
+        Index("ix_finding_key", "tenant_id", "finding_key"),
+        Index("ix_finding_suppression", "tenant_id", "suppression_key"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(128))
@@ -75,6 +80,8 @@ class FindingRow(AppBase):
     kind: Mapped[str] = mapped_column(String(64))
     severity: Mapped[str] = mapped_column(String(32))
     tier: Mapped[str | None] = mapped_column(String(16))
+    final_severity: Mapped[str | None] = mapped_column(String(32))
+    suppression_key: Mapped[str | None] = mapped_column(String(64))
     ingredients: Mapped[list[str]] = mapped_column(ARRAY(Text))
     evidence_labels: Mapped[dict[str, Any]] = mapped_column(JSONB)
     payload_json: Mapped[dict[str, Any]] = mapped_column(JSONB)
@@ -85,6 +92,11 @@ class ClinicianActionRow(AppBase):
     """``app.clinician_action`` (written from Phase 4)."""
 
     __tablename__ = "clinician_action"
+    __table_args__ = (
+        CheckConstraint("action IN ('accept', 'override', 'modify')", name="action_enum"),
+        CheckConstraint("action <> 'override' OR override_reason_code IS NOT NULL", name="override_reason"),
+        Index("ix_clinician_action_finding", "finding_id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(128))
@@ -93,6 +105,7 @@ class ClinicianActionRow(AppBase):
     action: Mapped[str] = mapped_column(String(16))
     override_reason_code: Mapped[str | None] = mapped_column(String(64))
     comment: Mapped[str | None] = mapped_column(Text)
+    department: Mapped[str | None] = mapped_column(String(128))
     at: Mapped[dt.datetime] = _now()
 
 

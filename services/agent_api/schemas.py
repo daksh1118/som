@@ -11,6 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from services.normalizer.models import Candidate, ResolutionMethod, ResolutionStatus
 from services.normalizer.units import Quantity
 from services.rule_engine.inputs import ActivityLabel, EvidenceSource, Timing
+from services.rule_engine.prioritise import Alert
 from services.rule_engine.results import CheckResult, Finding
 
 PatientRef = Annotated[str, StringConstraints(pattern=r"^Patient/[A-Za-z0-9\-.]{1,64}$")]
@@ -111,6 +112,8 @@ class CheckResponse(_M):
     medications: tuple[MedicineView, ...]
     checks: tuple[CheckResult, ...]
     findings: tuple[Finding, ...]
+    #: S7 prioritisation per finding (tier, final severity, de-duplication group, suppression).
+    alerts: tuple[Alert, ...] = ()
     persisted: bool
     replayed: bool = False
     workflow: tuple[StepTrace, ...] = ()

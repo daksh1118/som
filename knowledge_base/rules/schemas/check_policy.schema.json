@@ -212,6 +212,85 @@
       "title": "InteractionPolicy",
       "type": "object"
     },
+    "OverrideReason": {
+      "additionalProperties": false,
+      "description": "A coded override reason offered to clinicians (CDS Hooks ``overrideReasons``).",
+      "properties": {
+        "code": {
+          "pattern": "^[a-z0-9\\-]{2,64}$",
+          "title": "Code",
+          "type": "string"
+        },
+        "display": {
+          "title": "Display",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "display"
+      ],
+      "title": "OverrideReason",
+      "type": "object"
+    },
+    "PrioritisationPolicy": {
+      "additionalProperties": false,
+      "description": "S7: severity modifiers, tiering, suppression and override reasons.",
+      "properties": {
+        "escalation_cap": {
+          "$ref": "#/$defs/Severity",
+          "default": "major"
+        },
+        "interrupt_existing_contraindicated": {
+          "default": true,
+          "title": "Interrupt Existing Contraindicated",
+          "type": "boolean"
+        },
+        "interruptive_labels": {
+          "items": {
+            "$ref": "#/$defs/ActivityLabel"
+          },
+          "title": "Interruptive Labels",
+          "type": "array"
+        },
+        "interruptive_requires_draft": {
+          "default": true,
+          "title": "Interruptive Requires Draft",
+          "type": "boolean"
+        },
+        "modifiers": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SeverityModifier"
+          },
+          "title": "Modifiers",
+          "type": "array"
+        },
+        "override_reasons": {
+          "items": {
+            "$ref": "#/$defs/OverrideReason"
+          },
+          "minItems": 1,
+          "title": "Override Reasons",
+          "type": "array"
+        },
+        "override_suppression_window": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "interruptive_labels",
+        "override_suppression_window",
+        "override_reasons",
+        "source_ref"
+      ],
+      "title": "PrioritisationPolicy",
+      "type": "object"
+    },
     "RenalPolicy": {
       "additionalProperties": false,
       "description": "C05.",
@@ -290,6 +369,46 @@
       ],
       "title": "Severity",
       "type": "string"
+    },
+    "SeverityModifier": {
+      "additionalProperties": false,
+      "description": "Escalate a finding's severity by ``steps`` when a patient condition holds (S7).",
+      "properties": {
+        "applies_to_checks": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Applies To Checks",
+          "type": "array"
+        },
+        "condition": {
+          "pattern": "^(age_gte|egfr_lt)$",
+          "title": "Condition",
+          "type": "string"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "steps": {
+          "maximum": 1,
+          "minimum": 1,
+          "title": "Steps",
+          "type": "integer"
+        },
+        "threshold": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        }
+      },
+      "required": [
+        "name",
+        "condition",
+        "threshold",
+        "steps",
+        "applies_to_checks"
+      ],
+      "title": "SeverityModifier",
+      "type": "object"
     }
   },
   "$id": "https://som.health/schemas/check_policy.schema.json",
@@ -324,6 +443,9 @@
       "title": "Label",
       "type": "string"
     },
+    "prioritisation": {
+      "$ref": "#/$defs/PrioritisationPolicy"
+    },
     "renal": {
       "$ref": "#/$defs/RenalPolicy"
     },
@@ -342,7 +464,8 @@
     "interaction",
     "allergy",
     "renal",
-    "dose"
+    "dose",
+    "prioritisation"
   ],
   "title": "CheckPolicy",
   "type": "object"

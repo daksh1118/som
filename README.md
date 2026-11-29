@@ -15,7 +15,7 @@
 | 1 | Repo scaffold, CI, common libs, KB schema, synthetic fixtures, release loader | **done** |
 | 2 | Normaliser + rule engine (C01, C02, C03, C05, C07) + golden/property tests | **done** |
 | 3 | FHIR context, reconciliation, `/v1/checks`, persistence, audit chain | **done** |
-| 4 | CDS Hooks, prioritisation/tiering, clinician actions, override analytics | pending |
+| 4 | CDS Hooks, prioritisation/tiering, clinician actions, override analytics | **done** |
 | 5 | LLM gateway | pending |
 | 6 | C04, C06, C08–C14 | pending |
 | 7 | React SMART app | pending |
@@ -38,6 +38,8 @@ uv run pytest -m integration
 
 # Run the API (KB from the synthetic fixture; needs PostgreSQL, Redis and a FHIR server)
 SOM_KB__SOURCE=directory uv run uvicorn services.agent_api.app:create_app --factory
+# Event worker (Kafka/Redpanda)
+SOM_KAFKA_BOOTSTRAP=localhost:9092 SOM_WORKER_TENANTS=t1 uv run python -m services.event_worker
 ```
 
 ## Layout

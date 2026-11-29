@@ -2,7 +2,7 @@
 # TODO(clinical-review): EVERY severity, window, age band and code list below is an
 # engineering default derived from the specification and has NOT been signed off by a
 # pharmacist. `clinically_reviewed: false` stays until a named reviewer signs.
-version: "0.2.0"
+version: "0.3.0"
 label: "Default check policy — unreviewed engineering defaults"
 
 # Which reconciliation labels count as "current" medicines for C01/C02/C03/C05/C07.
@@ -46,3 +46,32 @@ dose:
   daily_dose_severity: major
   cumulative_daily_severity: major
   source_ref: "policy:dose (prompt.md §C07) TODO(clinical-review)"
+
+# S7 prioritisation. TODO(clinical-review): every value.
+prioritisation:
+  modifiers:
+    - name: very-old-age
+      condition: age_gte
+      threshold: {value: 80, unit: a, source_ref: "prompt.md §S7 (age ≥ 80)"}
+      steps: 1
+      applies_to_checks: [C02, C05, C07]
+    - name: severe-renal-impairment
+      condition: egfr_lt
+      threshold: {value: 30, unit: "mL/min/{1.73_m2}", source_ref: "prompt.md §S7 (eGFR < 30)"}
+      steps: 1
+      applies_to_checks: [C02, C07]
+  escalation_cap: major
+  # prompt.md §S7: INTERRUPTIVE = contraindicated, or major where all involved medicines are confirmed or draft.
+  interruptive_labels: [draft, confirmed_active]
+  interruptive_requires_draft: true
+  interrupt_existing_contraindicated: true
+  override_suppression_window: {value: 30, unit: d, source_ref: "prompt.md §S7 (N days) TODO(clinical-review)"}
+  override_reasons:
+    - {code: benefit-outweighs-risk, display: "Benefit outweighs risk for this patient"}
+    - {code: already-aware-monitoring, display: "Aware; patient is being monitored"}
+    - {code: dose-adjusted, display: "Dose already adjusted"}
+    - {code: patient-tolerated-before, display: "Patient has tolerated this combination before"}
+    - {code: not-current-medicine, display: "Listed medicine is not actually current"}
+    - {code: alert-not-applicable, display: "Alert not applicable to this patient"}
+    - {code: other, display: "Other (comment required)"}
+  source_ref: "policy:prioritisation (prompt.md §S7) TODO(clinical-review)"

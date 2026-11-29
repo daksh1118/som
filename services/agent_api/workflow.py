@@ -61,6 +61,7 @@ from services.rule_engine.inputs import (
     PatientContext,
 )
 from services.rule_engine.policy import LoadedPolicy
+from services.rule_engine.prioritise import Alert, Tier, prioritise
 from services.rule_engine.results import EngineResult
 
 log = get_logger(__name__)
@@ -84,6 +85,8 @@ class AppState:
     access: CareRelationshipResolver
     cache: Cache
     sessions: async_sessionmaker[AsyncSession] | None
+    #: Sessions as the KB-admin DB role (KB import/activation only); None disables the KB admin API.
+    kb_sessions: async_sessionmaker[AsyncSession] | None = None
     clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)
     _normalisers: dict[str, Normaliser] = field(default_factory=dict)
 
@@ -139,12 +142,18 @@ class CheckWorkflow:
         self._s = state
 
     async def _context(
-        self, principal: Principal, req: CheckRequest, kb: InMemoryKB, as_of: dt.datetime, banners: list[str]
+        self,
+        principal: Principal,
+        req: CheckRequest,
+        kb: InMemoryKB,
+        as_of: dt.datetime,
+        banners: list[str],
+        prefetched: FetchedContext | None = None,
     ) -> tuple[AssembledContext | None, str]:
         """S3 + S5. Returns (context or None for drafts-only, ABAC outcome label)."""
         if not req.options.include_history:
             return None, "not_requested"
-        fetched: FetchedContext = await self._s.context.get(principal.tenant_id, req.patient_ref, as_of)
+        fetched: FetchedContext = prefetched or await self._s.context.get(principal.tenant_id, req.patient_ref, as_of)
         if fetched.patient is None:
             banners.append(BANNER_HISTORY)
             return None, "skipped_no_patient_data"
@@ -163,8 +172,19 @@ class CheckWorkflow:
         banners.extend(assembled.warnings)
         return assembled, "granted"
 
-    async def run(self, principal: Principal, req: CheckRequest, idempotency_key: str) -> CheckResponse:
-        """Execute the workflow. Raises typed domain errors only."""
+    async def run(  # noqa: PLR0915
+        self,
+        principal: Principal,
+        req: CheckRequest,
+        idempotency_key: str,
+        *,
+        prefetched: FetchedContext | None = None,
+        trigger: str = "rest",
+    ) -> CheckResponse:
+        """Execute the workflow. Raises typed domain errors only.
+
+        ``prefetched``: context supplied by the caller (CDS Hooks prefetch), used instead of a FHIR fetch.
+        """
         require_any_role(principal, REQUESTER_ROLES)
         trace = _Trace()
         started = self._s.clock()
@@ -196,7 +216,7 @@ class CheckWorkflow:
         t0 = time.perf_counter()
         with step_span(WorkflowStep.S3_CONTEXT, hk, {"patient_ref": req.patient_ref}):
             try:
-                assembled, access = await self._context(principal, req, kb, as_of, banners)
+                assembled, access = await self._context(principal, req, kb, as_of, banners, prefetched)
             except FHIRNotFoundError as exc:
                 raise NotFoundError("Patient not found.") from exc
         trace.add(WorkflowStep.S3_CONTEXT, t0, access)
@@ -214,17 +234,38 @@ class CheckWorkflow:
             result = evaluate(inp, kb, self._s.policy)
         trace.add(WorkflowStep.S6_EVALUATE, t0, f"{len(result.findings)} findings")
 
+        # S7 prioritise (override suppression needs this clinician's recent overrides)
+        t0 = time.perf_counter()
+        with step_span(WorkflowStep.S7_PRIORITISE, hk):
+            overridden = await self._override_keys(principal, req.patient_ref, as_of)
+            alerts = prioritise(result, inp, self._s.policy.policy, overridden)
+        trace.add(WorkflowStep.S7_PRIORITISE, t0, f"{sum(a.tier is Tier.INTERRUPTIVE for a in alerts)} interruptive")
+
         # S9 respond + persist
         check_id = uuid.uuid4()
         if kb.info.synthetic:
             banners.insert(0, BANNER_SYNTHETIC)
         if not result.complete:
             banners.append(BANNER_INCOMPLETE)
-        response = self._response(check_id, result, inp, req, results, banners, persisted=True, trace=trace)
+        response = self._response(
+            check_id, result, inp, req, results, banners, persisted=True, trace=trace, alerts=alerts
+        )
         t0 = time.perf_counter()
         with step_span(WorkflowStep.S9_RESPOND, hk):
             persisted, response = await self._persist(
-                principal, req, idempotency_key, request_hash, check_id, inp, result, response, started, t_start, access
+                principal,
+                req,
+                idempotency_key,
+                request_hash,
+                check_id,
+                inp,
+                result,
+                response,
+                started,
+                t_start,
+                access,
+                alerts=alerts,
+                trigger=trigger,
             )
         trace.add(WorkflowStep.S9_RESPOND, t0, "persisted" if persisted else "not_persisted")
         return response.model_copy(update={"workflow": tuple(trace.steps)})
@@ -242,6 +283,7 @@ class CheckWorkflow:
         *,
         persisted: bool,
         trace: _Trace,
+        alerts: tuple[Alert, ...] = (),
     ) -> CheckResponse:
         return CheckResponse(
             id=str(check_id),
@@ -285,9 +327,25 @@ class CheckWorkflow:
             ),
             checks=result.checks,
             findings=result.findings,
+            alerts=alerts,
             persisted=persisted,
             workflow=tuple(trace.steps),
         )
+
+    async def _override_keys(self, principal: Principal, patient_ref: str, as_of: dt.datetime) -> set[str]:
+        """Suppression keys this clinician overrode recently; empty if unknown (fails towards showing alerts)."""
+        if self._s.sessions is None:
+            return set()
+        window = self._s.policy.policy.prioritisation.override_suppression_window.value
+        try:
+            async with self._s.sessions() as session, session.begin():
+                await persistence.set_tenant(session, principal.tenant_id)
+                return await persistence.recent_override_keys(
+                    session, patient_ref, principal.user_id, as_of - dt.timedelta(days=float(window))
+                )
+        except Exception as exc:  # noqa: BLE001 (no suppression is the safe failure)
+            log.warning("prioritise.override_lookup_failed", error_type=type(exc).__name__)
+            return set()
 
     def _idem_key(self, principal: Principal, key: str) -> str:
         return f"idem:v1:{principal.tenant_id}:{principal.user_id}:{key}"
@@ -338,6 +396,9 @@ class CheckWorkflow:
         started: dt.datetime,
         t_start: float,
         access: str,
+        *,
+        alerts: tuple[Alert, ...] = (),
+        trigger: str = "rest",
     ) -> tuple[bool, CheckResponse]:
         if self._s.sessions is None:
             return False, self._unrecorded(response)
@@ -352,12 +413,14 @@ class CheckWorkflow:
                     tenant_id=principal.tenant_id,
                     patient_ref=req.patient_ref,
                     user_id=principal.user_id,
-                    trigger="rest",
+                    trigger=trigger,
                     inp=inp,
                     result=result,
                     response=body,
                     started_at=started,
                     duration_ms=duration,
+                    alerts=alerts,
+                    department=principal.department,
                 )
                 await persistence.save_idempotent(
                     session, principal.tenant_id, principal.user_id, key, request_hash, check_id
