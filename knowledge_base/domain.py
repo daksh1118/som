@@ -143,6 +143,9 @@ class CriteriaSet(StrEnum):
     ACB = "acb"
     QT = "qt"
     AWARE = "aware"
+    PREGNANCY = "pregnancy"
+    LACTATION = "lactation"
+    LAB_DRUG = "lab_drug"
 
 
 class ConditionCodeSystem(StrEnum):

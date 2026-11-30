@@ -1,9 +1,36 @@
-# SYNTHETIC — NOT FOR CLINICAL USE. logic_json shapes are provisional. Phase 6 fixes the
-# per-set JSON Schema (knowledge_base/rules/schemas/criteria_logic.schema.json).
-- {id: crit.syn.beers.0001, criteria_set: beers2023, severity: moderate, citation: "SYNTHETIC-FIXTURE#beers-0001", logic_json: {type: ingredient_in_older_adult, ingredient_ids: [ing.chlorphenamine]}}
-- {id: crit.syn.stopp.0001, criteria_set: stopp_v3,  severity: moderate, citation: "SYNTHETIC-FIXTURE#stopp-0001", logic_json: {type: duplicate_class, atc_level4: A02BC}}
-- {id: crit.syn.start.0001, criteria_set: start_v3,  severity: minor,    citation: "SYNTHETIC-FIXTURE#start-0001", logic_json: {type: placeholder}}
-- {id: crit.syn.acb.0001,   criteria_set: acb,       severity: minor,    citation: "SYNTHETIC-FIXTURE#acb-0001",   logic_json: {type: ingredient_score, ingredient_id: ing.chlorphenamine, score: 3}}
-- {id: crit.syn.qt.0001,    criteria_set: qt,        severity: moderate, citation: "SYNTHETIC-FIXTURE#qt-0001",    logic_json: {type: qt_category, ingredient_id: ing.clarithromycin, category: known_risk}}
-- {id: crit.syn.aware.0001, criteria_set: aware,     severity: minor,    citation: "SYNTHETIC-FIXTURE#aware-0001", logic_json: {type: aware_category, ingredient_id: ing.amoxicillin, category: access}}
-- {id: crit.syn.aware.0002, criteria_set: aware,     severity: minor,    citation: "SYNTHETIC-FIXTURE#aware-0002", logic_json: {type: aware_category, ingredient_id: ing.clarithromycin, category: watch}}
+# SYNTHETIC — NOT FOR CLINICAL USE. Each logic shape is validated against knowledge_base/criteria.py.
+# Assignments exercise code paths; they are not encoded criteria. Real Beers 2023 / STOPP-START v3 /
+# ACB / CredibleMeds / AWaRe / pregnancy content must be pharmacist-authored (TODO(clinical-review)).
+# --- C08 Beers 2023 (synthetic) ---
+- {id: crit.syn.beers.0001, criteria_set: beers2023, severity: moderate, citation: "SYNTHETIC-FIXTURE#beers-0001", logic_json: {type: ingredient_in_older_adult, ingredient_ids: [ing.chlorphenamine], rationale: "SYNTHETIC placeholder rationale."}}
+- {id: crit.syn.beers.0002, criteria_set: beers2023, severity: major, citation: "SYNTHETIC-FIXTURE#beers-0002", logic_json: {type: drug_with_egfr_below, ingredient_ids: [ing.ibuprofen, ing.naproxen], egfr_below: 30}}
+# --- C08 STOPP v3 (synthetic) ---
+- {id: crit.syn.stopp.0001, criteria_set: stopp_v3, severity: moderate, citation: "SYNTHETIC-FIXTURE#stopp-0001", logic_json: {type: duplicate_class, atc_level4: A02BC}}
+- {id: crit.syn.stopp.0002, criteria_set: stopp_v3, severity: major, citation: "SYNTHETIC-FIXTURE#stopp-0002", logic_json: {type: drug_with_condition, ingredient_ids: [ing.aspirin], conditions: [{system: "http://hl7.org/fhir/sid/icd-10", code: K25}]}}
+# --- C08 START v3 (synthetic) ---
+- {id: crit.syn.start.0001, criteria_set: start_v3, severity: moderate, citation: "SYNTHETIC-FIXTURE#start-0001", logic_json: {type: condition_without_drug, conditions: [{system: "http://hl7.org/fhir/sid/icd-10", code: I48}], any_of_ingredient_ids: [ing.warfarin]}}
+# --- C09 ACB (synthetic scores) ---
+- {id: crit.syn.acb.0001, criteria_set: acb, severity: moderate, citation: "SYNTHETIC-FIXTURE#acb-0001", logic_json: {type: ingredient_score, ingredient_id: ing.chlorphenamine, score: 3}}
+- {id: crit.syn.acb.0002, criteria_set: acb, severity: moderate, citation: "SYNTHETIC-FIXTURE#acb-0002", logic_json: {type: ingredient_score, ingredient_id: ing.warfarin, score: 1}}
+- {id: crit.syn.acb.0003, criteria_set: acb, severity: moderate, citation: "SYNTHETIC-FIXTURE#acb-0003", logic_json: {type: ingredient_score, ingredient_id: ing.domperidone, score: 1}}
+# --- C10 QT (synthetic categories) ---
+- {id: crit.syn.qt.0001, criteria_set: qt, severity: moderate, citation: "SYNTHETIC-FIXTURE#qt-0001", logic_json: {type: qt_category, ingredient_id: ing.clarithromycin, category: known_risk}}
+- {id: crit.syn.qt.0002, criteria_set: qt, severity: moderate, citation: "SYNTHETIC-FIXTURE#qt-0002", logic_json: {type: qt_category, ingredient_id: ing.ondansetron, category: known_risk}}
+- {id: crit.syn.qt.0003, criteria_set: qt, severity: moderate, citation: "SYNTHETIC-FIXTURE#qt-0003", logic_json: {type: qt_category, ingredient_id: ing.domperidone, category: known_risk}}
+- {id: crit.syn.qt.0004, criteria_set: qt, severity: minor, citation: "SYNTHETIC-FIXTURE#qt-0004", logic_json: {type: qt_category, ingredient_id: ing.omeprazole, category: conditional_risk}}
+# --- C13 AWaRe (synthetic) ---
+- {id: crit.syn.aware.0001, criteria_set: aware, severity: minor, citation: "SYNTHETIC-FIXTURE#aware-0001", logic_json: {type: aware_category, ingredient_id: ing.amoxicillin, category: access}}
+- {id: crit.syn.aware.0002, criteria_set: aware, severity: minor, citation: "SYNTHETIC-FIXTURE#aware-0002", logic_json: {type: aware_category, ingredient_id: ing.clarithromycin, category: watch}}
+- {id: crit.syn.aware.0003, criteria_set: aware, severity: minor, citation: "SYNTHETIC-FIXTURE#aware-0003", logic_json: {type: aware_category, ingredient_id: ing.cefalexin, category: access}}
+- {id: crit.syn.aware.0004, criteria_set: aware, severity: moderate, citation: "SYNTHETIC-FIXTURE#aware-0004", logic_json: {type: aware_category, ingredient_id: ing.linezolid, category: reserve}}
+# --- C12 pregnancy / lactation (synthetic) ---
+- {id: crit.syn.preg.0001, criteria_set: pregnancy, severity: contraindicated, citation: "SYNTHETIC-FIXTURE#preg-0001", logic_json: {type: pregnancy_category, ingredient_id: ing.warfarin, category: avoid, note: "SYNTHETIC placeholder note."}}
+- {id: crit.syn.preg.0002, criteria_set: pregnancy, severity: major, citation: "SYNTHETIC-FIXTURE#preg-0002", logic_json: {type: pregnancy_category, ingredient_id: ing.lisinopril, category: avoid}}
+- {id: crit.syn.preg.0003, criteria_set: pregnancy, severity: major, citation: "SYNTHETIC-FIXTURE#preg-0003", logic_json: {type: pregnancy_category, ingredient_id: ing.simvastatin, category: avoid}}
+- {id: crit.syn.preg.0004, criteria_set: pregnancy, severity: moderate, citation: "SYNTHETIC-FIXTURE#preg-0004", logic_json: {type: pregnancy_category, ingredient_id: ing.ibuprofen, category: caution}}
+- {id: crit.syn.lact.0001, criteria_set: lactation, severity: moderate, citation: "SYNTHETIC-FIXTURE#lact-0001", logic_json: {type: pregnancy_category, ingredient_id: ing.chlorphenamine, category: caution}}
+# --- C11 lab–drug (synthetic thresholds; LOINC 2823-3 potassium, 6301-6 INR) ---
+- {id: crit.syn.lab.0001, criteria_set: lab_drug, severity: major, citation: "SYNTHETIC-FIXTURE#lab-0001", logic_json: {type: lab_threshold, ingredient_ids: [ing.lisinopril, ing.spironolactone], loinc: ["2823-3"], comparator: gt, threshold: 5.5, unit: mmol/L, max_age_days: 30}}
+- {id: crit.syn.lab.0002, criteria_set: lab_drug, severity: major, citation: "SYNTHETIC-FIXTURE#lab-0002", logic_json: {type: lab_threshold, ingredient_ids: [ing.warfarin], loinc: ["6301-6"], comparator: gt, threshold: 4, unit: "1", max_age_days: 30}}
+- {id: crit.syn.lab.0003, criteria_set: lab_drug, severity: moderate, citation: "SYNTHETIC-FIXTURE#lab-0003", logic_json: {type: lab_missing, ingredient_ids: [ing.warfarin], loinc: ["6301-6"], max_age_days: 42}}
+- {id: crit.syn.lab.0004, criteria_set: lab_drug, severity: major, citation: "SYNTHETIC-FIXTURE#lab-0004", logic_json: {type: drug_with_egfr_below, ingredient_ids: [ing.glimepiride], egfr_below: 30}}

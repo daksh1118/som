@@ -1,0 +1,95 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Polypharmacy ≥ 5, hyperpolypharmacy ≥ 10 current medicines (drafts included).
+suite: C14
+kb_source: "SOM synthetic fixture"
+x-panels:
+  - &P [ing.metformin, ing.lisinopril, ing.paracetamol, ing.simvastatin, ing.warfarin]
+cases:
+  - {id: C14-001, title: "Four medicines — below threshold", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [negative],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10}],
+     expect: {status: performed}}
+  - {id: C14-002, title: "Five medicines — polypharmacy", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5, label: confirmed_active}, {id: m3, text: Synformin 500, label: confirmed_active},
+            {id: m4, text: Synpril 10, label: likely_active}, {id: m5, text: Synvastin 20}],
+     expect: {status: performed, findings: [{kind: polypharmacy, ingredients: *P, meds: [m1, m2, m3, m4, m5], severity: minor}]}}
+  - {id: C14-003, title: "Nine medicines — polypharmacy", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10},
+            {id: m5, text: Synvastin 20}, {id: m6, text: Synprazole 20}, {id: m7, text: Synaspirin 75}, {id: m8, text: Synlactone 25},
+            {id: m9, text: Synondan 4}],
+     expect: {status: performed, findings: [{kind: polypharmacy,
+       ingredients: [ing.aspirin, ing.lisinopril, ing.metformin, ing.omeprazole, ing.ondansetron, ing.paracetamol, ing.simvastatin, ing.spironolactone, ing.warfarin],
+       meds: [m1, m2, m3, m4, m5, m6, m7, m8, m9], severity: minor}]}}
+  - {id: C14-004, title: "Ten medicines — hyperpolypharmacy", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive, elderly],
+     patient: {age: 84, sex: female},
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10},
+            {id: m5, text: Synvastin 20}, {id: m6, text: Synprazole 20}, {id: m7, text: Synaspirin 75}, {id: m8, text: Synlactone 25},
+            {id: m9, text: Synondan 4}, {id: m10, text: Syndomp 10}],
+     expect: {status: performed, findings: [{kind: hyperpolypharmacy,
+       ingredients: [ing.aspirin, ing.domperidone, ing.lisinopril, ing.metformin, ing.omeprazole, ing.ondansetron, ing.paracetamol, ing.simvastatin, ing.spironolactone, ing.warfarin],
+       meds: [m1, m10, m2, m3, m4, m5, m6, m7, m8, m9], severity: minor}]}}
+  - {id: C14-005, title: "Historical medicines not counted (3 current)", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [negative, reconciliation],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500},
+            {id: m4, text: Synpril 10, label: historical}, {id: m5, text: Synvastin 20, label: historical}],
+     expect: {status: performed}}
+  - {id: C14-006, title: "Unmapped medicine still counts as a medicine", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive, missing-data],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10},
+            {id: m5, text: Qwertyx Forte}],
+     expect: {status: performed, findings: [{kind: polypharmacy, ingredients: [ing.lisinopril, ing.metformin, ing.paracetamol, ing.warfarin],
+                                             meds: [m1, m2, m3, m4, m5], severity: minor}]}}
+  - {id: C14-007, title: "Renewal replaces a record (4 current)", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [negative, renewal],
+     meds: [{id: m1, text: Synthamol 500, label: confirmed_active}, {id: m2, text: Synthamol 500, replaces: m1}, {id: m3, text: Synfarin 5},
+            {id: m4, text: Synformin 500}, {id: m5, text: Synpril 10}],
+     expect: {status: performed}}
+  - {id: C14-008, title: "History unavailable — count is drafts only, PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [degradation],
+     patient: {history_available: false},
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10}, {id: m5, text: Synvastin 20}],
+     expect: {status: partial, reasons_contain: ["count covers draft orders only"],
+              findings: [{kind: polypharmacy, ingredients: *P, meds: [m1, m2, m3, m4, m5], severity: minor}]}}
+  - {id: C14-009, title: "Single medicine", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [negative],
+     meds: [{id: m1, text: Synthamol 500}], expect: {status: performed}}
+  - {id: C14-010, title: "Same product twice counts twice", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synthamol 500, label: confirmed_active}, {id: m3, text: Synfarin 5},
+            {id: m4, text: Synformin 500}, {id: m5, text: Synpril 10}],
+     expect: {status: performed, findings: [{kind: polypharmacy, ingredients: [ing.lisinopril, ing.metformin, ing.paracetamol, ing.warfarin],
+                                             meds: [m1, m2, m3, m4, m5], severity: minor}]}}
+  - {id: C14-011, title: "FDC counts as one medicine (4 medicines)", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [negative, fdc],
+     meds: [{id: m1, text: Synthocold}, {id: m2, text: Synmet-G1}, {id: m3, text: Synfarin 5}, {id: m4, text: Synpril 10}],
+     expect: {status: performed}}
+  - {id: C14-012, title: "Unknown-status medicines count", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive, reconciliation],
+     meds: [{id: m1, text: Synthamol 500, label: unknown}, {id: m2, text: Synfarin 5, label: unknown}, {id: m3, text: Synformin 500},
+            {id: m4, text: Synpril 10}, {id: m5, text: Synvastin 20}],
+     expect: {status: performed, findings: [{kind: polypharmacy, ingredients: *P, meds: [m1, m2, m3, m4, m5], severity: minor}]}}
+  - {id: C14-013, title: "Five current plus one historical", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10},
+            {id: m5, text: Synvastin 20}, {id: m6, text: Synclar 500, label: historical}],
+     expect: {status: performed, findings: [{kind: polypharmacy, ingredients: *P, meds: [m1, m2, m3, m4, m5], severity: minor}]}}
+  - {id: C14-014, title: "Two medicines", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [negative],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}], expect: {status: performed}}
+  - {id: C14-015, title: "Three medicines", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [negative],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synpril 10}], expect: {status: performed}}
+  - {id: C14-016, title: "Five FDC-containing medicines", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive, fdc],
+     meds: [{id: m1, text: Synthocold}, {id: m2, text: Synmet-G1}, {id: m3, text: Synfarin 5}, {id: m4, text: Synpril 10}, {id: m5, text: Synvastin 20}],
+     expect: {status: performed, findings: [{kind: polypharmacy,
+       ingredients: [ing.chlorphenamine, ing.glimepiride, ing.lisinopril, ing.metformin, ing.paracetamol, ing.phenylephrine, ing.simvastatin, ing.warfarin],
+       meds: [m1, m2, m3, m4, m5], severity: minor}]}}
+  - {id: C14-017, title: "Pregnant patient with five medicines", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive, pregnancy],
+     patient: {age: 30, pregnant: true},
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10}, {id: m5, text: Synvastin 20}],
+     expect: {status: performed, findings: [{kind: polypharmacy, ingredients: *P, meds: [m1, m2, m3, m4, m5], severity: minor}]}}
+  - {id: C14-018, title: "Eleven medicines — hyperpolypharmacy", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive],
+     meds: [{id: m1, text: Synthamol 500}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10},
+            {id: m5, text: Synvastin 20}, {id: m6, text: Synprazole 20}, {id: m7, text: Synaspirin 75}, {id: m8, text: Synlactone 25},
+            {id: m9, text: Synondan 4}, {id: m10, text: Syndomp 10}, {id: m11, text: Synbrufen 400}],
+     expect: {status: performed, findings: [{kind: hyperpolypharmacy,
+       ingredients: [ing.aspirin, ing.domperidone, ing.ibuprofen, ing.lisinopril, ing.metformin, ing.omeprazole, ing.ondansetron, ing.paracetamol, ing.simvastatin, ing.spironolactone, ing.warfarin],
+       meds: [m1, m10, m11, m2, m3, m4, m5, m6, m7, m8, m9], severity: minor}]}}
+  - {id: C14-019, title: "Ten entries with one renewal — nine current, polypharmacy", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive, renewal],
+     meds: [{id: m1, text: Synthamol 500, label: confirmed_active}, {id: m2, text: Synthamol 500, replaces: m1}, {id: m3, text: Synfarin 5},
+            {id: m4, text: Synformin 500}, {id: m5, text: Synpril 10}, {id: m6, text: Synvastin 20}, {id: m7, text: Synprazole 20},
+            {id: m8, text: Synaspirin 75}, {id: m9, text: Synlactone 25}, {id: m10, text: Synondan 4}],
+     expect: {status: performed, findings: [{kind: polypharmacy,
+       ingredients: [ing.aspirin, ing.lisinopril, ing.metformin, ing.omeprazole, ing.ondansetron, ing.paracetamol, ing.simvastatin, ing.spironolactone, ing.warfarin],
+       meds: [m10, m2, m3, m4, m5, m6, m7, m8, m9], severity: minor}]}}
+  - {id: C14-020, title: "Generic and brand orders together", author: claude-code, reviewer: TODO(clinical-review), check: C14, tags: [positive, generic],
+     meds: [{id: m1, text: Paracetamol 650 mg}, {id: m2, text: Synfarin 5}, {id: m3, text: Synformin 500}, {id: m4, text: Synpril 10},
+            {id: m5, text: Synvastin 20}],
+     expect: {status: performed, findings: [{kind: polypharmacy, ingredients: *P, meds: [m1, m2, m3, m4, m5], severity: minor}]}}

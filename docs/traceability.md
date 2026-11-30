@@ -89,3 +89,19 @@ Requirement ids: `SPEC-*` cite sections of the specification (`prompt.md`). The 
 | SPEC-P5 no PHI to third parties; PHI-safe logging | ADR-0012 | self-hosted client; explanation input excludes identifiers; client logs sizes only | `test_llm_gateway::test_explanation_prompt_contains_no_identifiers` |
 | SPEC-QA LLM eval set ≥ 200 (EN/Hinglish), field-level P/R | ADR-0012 | `llm_gateway/evaluation.py`, `tests/llm_eval/` | `llm_eval/test_llm_eval.py` (report in `reports/`) |
 | SPEC-DEG LLM down → template explanations (and rule-based extraction) | ADR-0012 | `gateway.py` | `test_llm_gateway::test_extraction_falls_back_to_rule_parser`, `::test_explanation_accepted_rejected_and_fallbacks` |
+
+## Phase 6: remaining checks
+
+| Requirement | Design | Code | Tests |
+|---|---|---|---|
+| SPEC-C04 drug–disease via FHIR Condition (ICD-10/SNOMED) | ADR-0013 | `checks/c04_drug_disease.py` | golden `C04-001…021` |
+| SPEC-C06 Child-Pugh; missing components → partial, flagged incomplete | ADR-0013 | `checks/c06_hepatic.py`, policy `hepatic` | golden `C06-001…021`, `unit/test_phase6::test_child_pugh_*` |
+| SPEC-C08 Beers 2023 / STOPP-START v3 as data rules with citation ids | ADR-0013 | `knowledge_base/criteria.py`, `checks/c08_older_adult.py` | golden `C08-001…021`, `test_phase6::test_logic_validation_*`, `::test_bundle_rejects_bad_criteria` |
+| SPEC-C09 cumulative ACB, flag ≥ 3 (configurable) | ADR-0013 | `checks/c09_c10_burden.evaluate_acb`, policy `acb` | golden `C09-001…020` |
+| SPEC-C10 QT burden: ≥ 2 known-risk or 1 + QTc > threshold | ADR-0013 | `checks/c09_c10_burden.evaluate_qt`, policy `qt` | golden `C10-001…020` |
+| SPEC-C11 lab–drug checks with thresholds as rule data | ADR-0013 | `checks/c11_to_c14.evaluate_lab_drug`, KB `lab_drug` set | golden `C11-001…020` |
+| SPEC-C12 pregnancy / lactation flags when status known | ADR-0013 | `checks/c11_to_c14.evaluate_pregnancy`, `context/mapping.pregnancy_status` | golden `C12-001…021`, `test_phase6::test_pregnancy_status_mapping` |
+| SPEC-C13 AWaRe Watch/Reserve; antibiotics without indication | ADR-0013 | `checks/c11_to_c14.evaluate_aware`, `DraftOrder.indication_codes` | golden `C13-001…020`, `test_phase6::test_c13_reports_kb_gap_*` |
+| SPEC-C14 polypharmacy ≥ 5 / ≥ 10, never interruptive | ADR-0013 | `checks/c11_to_c14.evaluate_polypharmacy`, `prioritise._tier` | golden `C14-001…020`, `test_phase6::test_c14_is_always_info_tier` |
+| AC-2 "no issues" only when every check performed | ADR-0013 | `EngineResult.may_state_no_problems` | `test_engine::test_may_state_no_problems_only_with_complete_data`, `::test_never_claims_no_problems_when_any_check_incomplete`, `property::test_never_silent_when_incomplete` |
+| SPEC-QA ≥ 20 golden cases per check | — | `tests/golden/` (304 cases) | `test_golden::test_at_least_20_cases_per_implemented_check` (all 14) |

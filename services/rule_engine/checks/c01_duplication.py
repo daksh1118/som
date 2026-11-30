@@ -36,12 +36,19 @@ def evaluate(ctx: CheckContext) -> CheckResult:
         if len(meds) < 2:
             continue
         name = ingredient_name(ctx.kb, iid)
-        findings.append(make_finding(
-            CODE, "duplicate_ingredient", pol.same_ingredient_severity,
-            f"Duplicate {name} in {len(meds)} medicines: " + ", ".join(m.display for m in meds),
-            meds, [iid], rule_ref=f"policy:duplication.same_ingredient:{iid}", source_ref=pol.source_ref,
-            details={"ingredient_id": iid},
-        ))
+        findings.append(
+            make_finding(
+                CODE,
+                "duplicate_ingredient",
+                pol.same_ingredient_severity,
+                f"Duplicate {name} in {len(meds)} medicines: " + ", ".join(m.display for m in meds),
+                meds,
+                [iid],
+                rule_ref=f"policy:duplication.same_ingredient:{iid}",
+                source_ref=pol.source_ref,
+                details={"ingredient_id": iid},
+            )
+        )
 
     allowed_pairs = {pair_key(a, b) for a, b in pol.allowed_ingredient_pairs}
     by_class: defaultdict[str, dict[str, list[MedicationEntry]]] = defaultdict(dict)
@@ -59,10 +66,17 @@ def evaluate(ctx: CheckContext) -> CheckResult:
         if all(pair_key(a, b) in allowed_pairs for a, b in combinations(ings, 2)):
             continue
         names = ", ".join(ingredient_name(ctx.kb, i) for i in ings)
-        findings.append(make_finding(
-            CODE, "duplicate_class", pol.same_atc4_severity,
-            f"Same class ({atc4}) in {len(entries)} medicines: {names}",
-            entries.values(), ings, rule_ref=f"policy:duplication.same_atc4:{atc4}", source_ref=pol.source_ref,
-            details={"atc_level4": atc4},
-        ))
+        findings.append(
+            make_finding(
+                CODE,
+                "duplicate_class",
+                pol.same_atc4_severity,
+                f"Same class ({atc4}) in {len(entries)} medicines: {names}",
+                entries.values(),
+                ings,
+                rule_ref=f"policy:duplication.same_atc4:{atc4}",
+                source_ref=pol.source_ref,
+                details={"atc_level4": atc4},
+            )
+        )
     return result(CODE, findings, scope.reasons)

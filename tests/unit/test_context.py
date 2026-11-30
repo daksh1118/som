@@ -417,3 +417,12 @@ async def test_care_team_resolver() -> None:
     assert (await resolver.resolve(other, "Patient/p1", patient)).care_team_user_ids == frozenset()
     dev = await FacilityResolver().resolve(other, "Patient/p1", patient)
     assert dev.care_team_user_ids == {"u-2"}
+
+
+async def test_condition_source_down_sets_flag(kb: InMemoryKB, norm: Normaliser) -> None:
+    fake = FakeFHIR()
+    fake.fail_with("Condition")
+    fetched = await service(fake).get("t1", "Patient/p1", AS_OF)
+    ctx = assemble(fetched, kb, norm, AS_OF, D(30))
+    assert not ctx.patient.conditions_available
+    assert ctx.patient.history_available and ctx.patient.labs_available

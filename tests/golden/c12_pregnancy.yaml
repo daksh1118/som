@@ -1,0 +1,59 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Synthetic flags: pregnancy — warfarin avoid (contraindicated), lisinopril avoid (major),
+# simvastatin avoid (major), ibuprofen caution (moderate); lactation — chlorphenamine caution (moderate). Childbearing band 12–55.
+suite: C12
+kb_source: "SOM synthetic fixture"
+cases:
+  - {id: C12-001, title: "Pregnant — warfarin", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, pregnancy],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Synfarin 5}],
+     expect: {status: performed, findings: [{kind: pregnancy_avoid, ingredients: [ing.warfarin], meds: [m1], severity: contraindicated}]}}
+  - {id: C12-002, title: "Pregnant — ACE inhibitor", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, pregnancy],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Synpril 10, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: pregnancy_avoid, ingredients: [ing.lisinopril], meds: [m1], severity: major}]}}
+  - {id: C12-003, title: "Pregnant — ibuprofen caution", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, pregnancy],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Synbrufen 400}],
+     expect: {status: performed, findings: [{kind: pregnancy_caution, ingredients: [ing.ibuprofen], meds: [m1], severity: moderate}]}}
+  - {id: C12-004, title: "Not pregnant — no pregnancy finding", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [negative, pregnancy],
+     patient: {age: 30, pregnant: false}, meds: [{id: m1, text: Synfarin 5}], expect: {status: performed}}
+  - {id: C12-005, title: "Pregnancy status unknown, woman of 30 — PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [missing-data, pregnancy],
+     patient: {age: 30}, meds: [{id: m1, text: Synfarin 5}], expect: {status: partial, reasons_contain: ["Pregnancy status unknown"]}}
+  - {id: C12-006, title: "Male patient — not applicable", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [negative],
+     patient: {age: 30, sex: male}, meds: [{id: m1, text: Synfarin 5}], expect: {status: performed}}
+  - {id: C12-007, title: "Woman of 70 with unknown status — outside band", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [negative, elderly],
+     patient: {age: 70}, meds: [{id: m1, text: Synfarin 5}], expect: {status: performed}}
+  - {id: C12-008, title: "Age unknown and status unknown — PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [missing-data],
+     patient: {age: null}, meds: [{id: m1, text: Synfarin 5}], expect: {status: partial, reasons_contain: ["Pregnancy status unknown"]}}
+  - {id: C12-009, title: "Lactating — chlorphenamine (in cold FDC) caution", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, fdc],
+     patient: {age: 28, pregnant: false, lactating: true}, meds: [{id: m1, text: Synthocold}],
+     expect: {status: performed, findings: [{kind: lactation_caution, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C12-010, title: "Lactation status unknown — PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [missing-data],
+     patient: {age: 28, pregnant: false}, meds: [{id: m1, text: Synthocold}], expect: {status: partial, reasons_contain: ["Lactation status unknown"]}}
+  - {id: C12-011, title: "Pregnant — medicine without a flag", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [negative, pregnancy],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Synthamol 500}], expect: {status: performed}}
+  - {id: C12-012, title: "Pregnant — two flagged medicines", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, multiple, pregnancy],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Synfarin 5, label: confirmed_active}, {id: m2, text: Synvastin 20}],
+     expect: {status: performed, findings: [{kind: pregnancy_avoid, ingredients: [ing.warfarin], meds: [m1], severity: contraindicated},
+                                            {kind: pregnancy_avoid, ingredients: [ing.simvastatin], meds: [m2], severity: major}]}}
+  - {id: C12-013, title: "Pregnant — historical warfarin not flagged", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [negative, reconciliation],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Synfarin 5, label: historical}], expect: {status: performed}}
+  - {id: C12-014, title: "Recorded pregnant at 58 — status overrides age band", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, pregnancy],
+     patient: {age: 58, pregnant: true}, meds: [{id: m1, text: Synfarin 5}],
+     expect: {status: performed, findings: [{kind: pregnancy_avoid, ingredients: [ing.warfarin], meds: [m1], severity: contraindicated}]}}
+  - {id: C12-015, title: "Pregnant — FDC without flags", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [negative, fdc, pregnancy],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Synmet-G1}], expect: {status: performed}}
+  - {id: C12-016, title: "Not pregnant, not lactating", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [negative],
+     patient: {age: 30, pregnant: false, lactating: false}, meds: [{id: m1, text: Synthocold}, {id: m2, text: Synfarin 5}], expect: {status: performed}}
+  - {id: C12-017, title: "Sex unknown but recorded pregnant", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, pregnancy],
+     patient: {age: 30, sex: unknown, pregnant: true}, meds: [{id: m1, text: Synpril 10}],
+     expect: {status: performed, findings: [{kind: pregnancy_avoid, ingredients: [ing.lisinopril], meds: [m1], severity: major}]}}
+  - {id: C12-018, title: "Pregnant — generic warfarin order", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, generic, pregnancy],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Warfarin 5 mg}],
+     expect: {status: performed, findings: [{kind: pregnancy_avoid, ingredients: [ing.warfarin], meds: [m1], severity: contraindicated}]}}
+  - {id: C12-019, title: "Pregnant with an unmapped medicine — PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [missing-data, pregnancy],
+     patient: {age: 30, pregnant: true}, meds: [{id: m1, text: Qwertyx Forte}, {id: m2, text: Synpril 10}],
+     expect: {status: partial, reasons_contain: ["m1"], findings: [{kind: pregnancy_avoid, ingredients: [ing.lisinopril], meds: [m2], severity: major}]}}
+  - {id: C12-020, title: "Pregnant and lactating flags together", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [positive, pregnancy],
+     patient: {age: 30, pregnant: true, lactating: true}, meds: [{id: m1, text: Synthocold}, {id: m2, text: Synfarin 5}],
+     expect: {status: performed, findings: [{kind: pregnancy_avoid, ingredients: [ing.warfarin], meds: [m2], severity: contraindicated},
+                                            {kind: lactation_caution, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C12-021, title: "Age 12 with unknown status — lower band boundary", author: claude-code, reviewer: TODO(clinical-review), check: C12, tags: [missing-data, boundary],
+     patient: {age: 12}, meds: [{id: m1, text: Synfarin 5}], expect: {status: partial, reasons_contain: ["Pregnancy status unknown"]}}

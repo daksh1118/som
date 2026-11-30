@@ -17,8 +17,9 @@ from services.rule_engine.results import CheckCode, CheckResult, Finding
 CODE = CheckCode.C02
 
 
-def _pairs(ctx: CheckContext, a: MedicationEntry, a_ings: tuple[str, ...],
-           b: MedicationEntry, b_ings: tuple[str, ...]) -> list[Finding]:
+def _pairs(
+    ctx: CheckContext, a: MedicationEntry, a_ings: tuple[str, ...], b: MedicationEntry, b_ings: tuple[str, ...]
+) -> list[Finding]:
     out: list[Finding] = []
     lookup = ctx.kb.interactions
     for ia in a_ings:
@@ -27,14 +28,29 @@ def _pairs(ctx: CheckContext, a: MedicationEntry, a_ings: tuple[str, ...],
                 continue  # same ingredient: duplication (C01), not an interaction
             for ix in lookup(ia, ib):
                 meds = [a] if a is b else [a, b]
-                text = (f"{ix.severity.value.capitalize()} interaction: {ingredient_name(ctx.kb, ia)} + "
-                        f"{ingredient_name(ctx.kb, ib)} ({a.display}" + ("" if a is b else f", {b.display}") + ")")
-                out.append(make_finding(
-                    CODE, "ddi", ix.severity, text, meds, [ia, ib],
-                    rule_ref=f"kb:interaction:{ix.id}", source_ref=ix.source_ref,
-                    details={"interaction_id": ix.id, "mechanism": ix.mechanism, "management": ix.management,
-                             "evidence_level": ix.evidence_level.value, "intra_product": a is b},
-                ))
+                text = (
+                    f"{ix.severity.value.capitalize()} interaction: {ingredient_name(ctx.kb, ia)} + "
+                    f"{ingredient_name(ctx.kb, ib)} ({a.display}" + ("" if a is b else f", {b.display}") + ")"
+                )
+                out.append(
+                    make_finding(
+                        CODE,
+                        "ddi",
+                        ix.severity,
+                        text,
+                        meds,
+                        [ia, ib],
+                        rule_ref=f"kb:interaction:{ix.id}",
+                        source_ref=ix.source_ref,
+                        details={
+                            "interaction_id": ix.id,
+                            "mechanism": ix.mechanism,
+                            "management": ix.management,
+                            "evidence_level": ix.evidence_level.value,
+                            "intra_product": a is b,
+                        },
+                    )
+                )
     return out
 
 

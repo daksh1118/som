@@ -107,7 +107,10 @@
         "start_v3",
         "acb",
         "qt",
-        "aware"
+        "aware",
+        "pregnancy",
+        "lactation",
+        "lab_drug"
       ],
       "title": "CriteriaSet",
       "type": "string"

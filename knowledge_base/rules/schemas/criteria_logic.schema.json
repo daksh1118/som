@@ -1,0 +1,470 @@
+{
+  "$defs": {
+    "AwareCategory": {
+      "additionalProperties": false,
+      "description": "WHO AWaRe category of an antibiotic.",
+      "properties": {
+        "category": {
+          "enum": [
+            "access",
+            "watch",
+            "reserve",
+            "not_recommended"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "ingredient_id": {
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "aware_category",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_id",
+        "category"
+      ],
+      "title": "AwareCategory",
+      "type": "object"
+    },
+    "CodeRef": {
+      "additionalProperties": false,
+      "description": "A condition code; ICD-10 rules match by prefix (category), SNOMED exactly (policy).",
+      "properties": {
+        "code": {
+          "title": "Code",
+          "type": "string"
+        },
+        "system": {
+          "title": "System",
+          "type": "string"
+        }
+      },
+      "required": [
+        "system",
+        "code"
+      ],
+      "title": "CodeRef",
+      "type": "object"
+    },
+    "ConditionWithoutDrug": {
+      "additionalProperties": false,
+      "description": "START-style potential omission: condition present, none of the listed drugs current.",
+      "properties": {
+        "any_of_ingredient_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Any Of Ingredient Ids",
+          "type": "array"
+        },
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/CodeRef"
+          },
+          "minItems": 1,
+          "title": "Conditions",
+          "type": "array"
+        },
+        "type": {
+          "const": "condition_without_drug",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "conditions",
+        "any_of_ingredient_ids"
+      ],
+      "title": "ConditionWithoutDrug",
+      "type": "object"
+    },
+    "DrugWithCondition": {
+      "additionalProperties": false,
+      "description": "Drug given with a condition (drug–disease criterion within an explicit criteria set).",
+      "properties": {
+        "conditions": {
+          "items": {
+            "$ref": "#/$defs/CodeRef"
+          },
+          "minItems": 1,
+          "title": "Conditions",
+          "type": "array"
+        },
+        "ingredient_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ingredient Ids",
+          "type": "array"
+        },
+        "type": {
+          "const": "drug_with_condition",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_ids",
+        "conditions"
+      ],
+      "title": "DrugWithCondition",
+      "type": "object"
+    },
+    "DrugWithEgfrBelow": {
+      "additionalProperties": false,
+      "description": "Drug given when eGFR is below a value (mL/min/1.73 m²).",
+      "properties": {
+        "egfr_below": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Egfr Below"
+        },
+        "ingredient_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ingredient Ids",
+          "type": "array"
+        },
+        "type": {
+          "const": "drug_with_egfr_below",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_ids",
+        "egfr_below"
+      ],
+      "title": "DrugWithEgfrBelow",
+      "type": "object"
+    },
+    "DuplicateClass": {
+      "additionalProperties": false,
+      "description": "Two or more current medicines in one ATC level-4 class (STOPP).",
+      "properties": {
+        "atc_level4": {
+          "pattern": "^[A-Z]\\d{2}[A-Z]{2}$",
+          "title": "Atc Level4",
+          "type": "string"
+        },
+        "type": {
+          "const": "duplicate_class",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "atc_level4"
+      ],
+      "title": "DuplicateClass",
+      "type": "object"
+    },
+    "IngredientInOlderAdult": {
+      "additionalProperties": false,
+      "description": "Potentially inappropriate in older adults (Beers / STOPP).",
+      "properties": {
+        "ingredient_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ingredient Ids",
+          "type": "array"
+        },
+        "rationale": {
+          "default": "",
+          "title": "Rationale",
+          "type": "string"
+        },
+        "type": {
+          "const": "ingredient_in_older_adult",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_ids"
+      ],
+      "title": "IngredientInOlderAdult",
+      "type": "object"
+    },
+    "IngredientScore": {
+      "additionalProperties": false,
+      "description": "ACB score of one ingredient.",
+      "properties": {
+        "ingredient_id": {
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "score": {
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Score",
+          "type": "integer"
+        },
+        "type": {
+          "const": "ingredient_score",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_id",
+        "score"
+      ],
+      "title": "IngredientScore",
+      "type": "object"
+    },
+    "LabMissing": {
+      "additionalProperties": false,
+      "description": "Lab–drug: drug current but no monitoring result within ``max_age_days`` (C11).",
+      "properties": {
+        "ingredient_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ingredient Ids",
+          "type": "array"
+        },
+        "loinc": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Loinc",
+          "type": "array"
+        },
+        "max_age_days": {
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Max Age Days",
+          "type": "integer"
+        },
+        "type": {
+          "const": "lab_missing",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_ids",
+        "loinc",
+        "max_age_days"
+      ],
+      "title": "LabMissing",
+      "type": "object"
+    },
+    "LabThreshold": {
+      "additionalProperties": false,
+      "description": "Lab–drug: drug current and the latest lab result crosses a threshold (C11).",
+      "properties": {
+        "comparator": {
+          "enum": [
+            "gt",
+            "lt"
+          ],
+          "title": "Comparator",
+          "type": "string"
+        },
+        "ingredient_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Ingredient Ids",
+          "type": "array"
+        },
+        "loinc": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Loinc",
+          "type": "array"
+        },
+        "max_age_days": {
+          "maximum": 3650,
+          "minimum": 1,
+          "title": "Max Age Days",
+          "type": "integer"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "title": "Threshold"
+        },
+        "type": {
+          "const": "lab_threshold",
+          "title": "Type",
+          "type": "string"
+        },
+        "unit": {
+          "title": "Unit",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_ids",
+        "loinc",
+        "comparator",
+        "threshold",
+        "unit",
+        "max_age_days"
+      ],
+      "title": "LabThreshold",
+      "type": "object"
+    },
+    "PregnancyCategory": {
+      "additionalProperties": false,
+      "description": "Pregnancy / lactation flag for an ingredient.",
+      "properties": {
+        "category": {
+          "enum": [
+            "avoid",
+            "caution"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "ingredient_id": {
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "title": "Note",
+          "type": "string"
+        },
+        "type": {
+          "const": "pregnancy_category",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_id",
+        "category"
+      ],
+      "title": "PregnancyCategory",
+      "type": "object"
+    },
+    "QtCategory": {
+      "additionalProperties": false,
+      "description": "CredibleMeds-style QT category.",
+      "properties": {
+        "category": {
+          "enum": [
+            "known_risk",
+            "possible_risk",
+            "conditional_risk"
+          ],
+          "title": "Category",
+          "type": "string"
+        },
+        "ingredient_id": {
+          "title": "Ingredient Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "qt_category",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ingredient_id",
+        "category"
+      ],
+      "title": "QtCategory",
+      "type": "object"
+    }
+  },
+  "$id": "https://som.health/schemas/criteria_logic.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Generated from knowledge_base/criteria.py — regenerate with: som-kb schema --write. Allowed types per criteria set: {\"beers2023\": [\"drug_with_condition\", \"drug_with_egfr_below\", \"ingredient_in_older_adult\"], \"stopp_v3\": [\"drug_with_condition\", \"drug_with_egfr_below\", \"duplicate_class\", \"ingredient_in_older_adult\"], \"start_v3\": [\"condition_without_drug\"], \"acb\": [\"ingredient_score\"], \"qt\": [\"qt_category\"], \"aware\": [\"aware_category\"], \"pregnancy\": [\"pregnancy_category\"], \"lactation\": [\"pregnancy_category\"], \"lab_drug\": [\"drug_with_egfr_below\", \"lab_missing\", \"lab_threshold\"]}",
+  "discriminator": {
+    "mapping": {
+      "aware_category": "#/$defs/AwareCategory",
+      "condition_without_drug": "#/$defs/ConditionWithoutDrug",
+      "drug_with_condition": "#/$defs/DrugWithCondition",
+      "drug_with_egfr_below": "#/$defs/DrugWithEgfrBelow",
+      "duplicate_class": "#/$defs/DuplicateClass",
+      "ingredient_in_older_adult": "#/$defs/IngredientInOlderAdult",
+      "ingredient_score": "#/$defs/IngredientScore",
+      "lab_missing": "#/$defs/LabMissing",
+      "lab_threshold": "#/$defs/LabThreshold",
+      "pregnancy_category": "#/$defs/PregnancyCategory",
+      "qt_category": "#/$defs/QtCategory"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/IngredientInOlderAdult"
+    },
+    {
+      "$ref": "#/$defs/DuplicateClass"
+    },
+    {
+      "$ref": "#/$defs/DrugWithCondition"
+    },
+    {
+      "$ref": "#/$defs/DrugWithEgfrBelow"
+    },
+    {
+      "$ref": "#/$defs/ConditionWithoutDrug"
+    },
+    {
+      "$ref": "#/$defs/IngredientScore"
+    },
+    {
+      "$ref": "#/$defs/QtCategory"
+    },
+    {
+      "$ref": "#/$defs/AwareCategory"
+    },
+    {
+      "$ref": "#/$defs/PregnancyCategory"
+    },
+    {
+      "$ref": "#/$defs/LabThreshold"
+    },
+    {
+      "$ref": "#/$defs/LabMissing"
+    }
+  ]
+}

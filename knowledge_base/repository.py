@@ -14,6 +14,7 @@ synthetic content is allowed.
 from __future__ import annotations
 
 import datetime as dt
+import json
 import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -33,6 +34,7 @@ from services.common.errors import (
     KBReleaseStateError,
     NotFoundError,
 )
+from services.common.hashing import canonical_json
 
 _ROW_ONLY_COLUMNS = frozenset({"release_id", "seq"})
 
@@ -141,6 +143,10 @@ class KBReleaseRepository:
                     data["seq"] = seq
                 if table == "ingredients":
                     data["synonyms"] = list(data["synonyms"])
+                if table == "criteria_rules":
+                    # JSONB can't hold Decimal: use the canonical JSON form (Decimals → exact strings),
+                    # which is also what the checksum covers, so the round-trip is checksum-stable.
+                    data["logic_json"] = json.loads(canonical_json(data["logic_json"]))
                 values.append(data)
             await session.execute(insert(row_cls), values)  # ORM bulk INSERT
         await session.flush()

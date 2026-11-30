@@ -51,8 +51,11 @@ def _match(ctx: CheckContext, allergy: Allergy, classes: set[str], iid: str) -> 
         if membership.cross_reactivity_level is CrossReactivity.PRIMARY:
             cand = ("allergy_class", pol.class_primary_severity, f"kb:allergy_class:{membership.allergy_class_code}")
         else:
-            cand = ("allergy_cross_reactivity", pol.class_cross_severity,
-                    f"kb:allergy_class:{membership.allergy_class_code}")
+            cand = (
+                "allergy_cross_reactivity",
+                pol.class_cross_severity,
+                f"kb:allergy_class:{membership.allergy_class_code}",
+            )
         if best is None or (cand[1].rank, cand[2]) < (best[1].rank, best[2]):
             best = cand
     return best
@@ -69,13 +72,16 @@ def evaluate(ctx: CheckContext) -> CheckResult:
     reasons = list(scope.reasons)
     notes: list[str] = []
     relevant = [
-        a for a in patient.allergies
+        a
+        for a in patient.allergies
         if a.verification not in pol.ignored_verification and a.clinical_status in pol.active_clinical_statuses
     ]
     unmapped = [a for a in relevant if not a.mapped]
     if unmapped:
-        reasons.append(f"{len(unmapped)} allergy record(s) not mapped to the knowledge base: "
-                       + ", ".join(sorted(a.record_id for a in unmapped)))
+        reasons.append(
+            f"{len(unmapped)} allergy record(s) not mapped to the knowledge base: "
+            + ", ".join(sorted(a.record_id for a in unmapped))
+        )
     if patient.allergy_history is AllergyHistory.AVAILABLE and not patient.allergies:
         notes.append(NO_RECORDS_NOTE)
 
@@ -88,17 +94,30 @@ def evaluate(ctx: CheckContext) -> CheckResult:
                 if hit is None:
                     continue
                 kind, severity, rule_ref = hit
-                label = {"allergy_direct": "Allergy", "allergy_class": "Class allergy",
-                         "allergy_cross_reactivity": "Possible cross-reactivity"}[kind]
+                label = {
+                    "allergy_direct": "Allergy",
+                    "allergy_class": "Class allergy",
+                    "allergy_cross_reactivity": "Possible cross-reactivity",
+                }[kind]
                 allergen = allergy.ingredient_id and ingredient_name(ctx.kb, allergy.ingredient_id)
-                findings.append(make_finding(
-                    CODE, kind, severity,
-                    f"{label}: {ingredient_name(ctx.kb, iid)} in {med.display} "
-                    f"(recorded allergy: {allergen or allergy.allergy_class_code})",
-                    [med], [iid], rule_ref=f"{rule_ref}:{allergy.record_id}", source_ref=pol.source_ref,
-                    details={"allergy_record_id": allergy.record_id, "verification": allergy.verification.value,
-                             "criticality": allergy.criticality.value if allergy.criticality else None,
-                             "allergen_ingredient_id": allergy.ingredient_id,
-                             "allergen_class_codes": sorted(classes)},
-                ))
+                findings.append(
+                    make_finding(
+                        CODE,
+                        kind,
+                        severity,
+                        f"{label}: {ingredient_name(ctx.kb, iid)} in {med.display} "
+                        f"(recorded allergy: {allergen or allergy.allergy_class_code})",
+                        [med],
+                        [iid],
+                        rule_ref=f"{rule_ref}:{allergy.record_id}",
+                        source_ref=pol.source_ref,
+                        details={
+                            "allergy_record_id": allergy.record_id,
+                            "verification": allergy.verification.value,
+                            "criticality": allergy.criticality.value if allergy.criticality else None,
+                            "allergen_ingredient_id": allergy.ingredient_id,
+                            "allergen_class_codes": sorted(classes),
+                        },
+                    )
+                )
     return result(CODE, findings, reasons, notes=notes)

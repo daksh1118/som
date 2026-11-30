@@ -17,7 +17,7 @@
 | 3 | FHIR context, reconciliation, `/v1/checks`, persistence, audit chain | **done** |
 | 4 | CDS Hooks, prioritisation/tiering, clinician actions, override analytics | **done** |
 | 5 | LLM gateway | **done** |
-| 6 | C04, C06, C08–C14 | pending |
+| 6 | C04, C06, C08–C14 | **done** |
 | 7 | React SMART app | pending |
 | 8 | K8s/Helm/Terraform, observability, load + chaos, compliance docs | pending |
 

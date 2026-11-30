@@ -1,0 +1,60 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Synthetic ACB scores: chlorphenamine 3, warfarin 1, domperidone 1. Flag at ≥ 3.
+suite: C09
+kb_source: "SOM synthetic fixture"
+cases:
+  - {id: C09-001, title: "Chlorphenamine alone reaches 3", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, fdc],
+     meds: [{id: m1, text: Synthocold}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C09-002, title: "Score 2 — below threshold", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [negative],
+     meds: [{id: m1, text: Synfarin 5}, {id: m2, text: Syndomp 10}], expect: {status: performed}}
+  - {id: C09-003, title: "Score 4 across two medicines", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive],
+     meds: [{id: m1, text: Synthocold}, {id: m2, text: Synfarin 5, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine, ing.warfarin], meds: [m1, m2], severity: moderate}]}}
+  - {id: C09-004, title: "Same ingredient in two products counted once (score 3)", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive],
+     meds: [{id: m1, text: Synthocold}, {id: m2, text: Synthocold, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1, m2], severity: moderate}]}}
+  - {id: C09-005, title: "No anticholinergic medicine (score 0)", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [negative],
+     meds: [{id: m1, text: Synthamol 500}], expect: {status: performed}}
+  - {id: C09-006, title: "Historical chlorphenamine not counted", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [negative, reconciliation],
+     meds: [{id: m1, text: Synthocold, label: historical}], expect: {status: performed}}
+  - {id: C09-007, title: "Unmapped medicine — PARTIAL (score is a lower bound)", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [missing-data],
+     meds: [{id: m1, text: Qwertyx Forte}, {id: m2, text: Synthocold}],
+     expect: {status: partial, reasons_contain: ["m1"], findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m2], severity: moderate}]}}
+  - {id: C09-008, title: "Score 2 plus a non-scoring drug", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [negative],
+     meds: [{id: m1, text: Synfarin 5}, {id: m2, text: Syndomp 10}, {id: m3, text: Synthamol 500}], expect: {status: performed}}
+  - {id: C09-009, title: "History unavailable — drafts only, PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [degradation],
+     patient: {history_available: false}, meds: [{id: m1, text: Synthocold}],
+     expect: {status: partial, reasons_contain: ["Patient history unavailable"],
+              findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C09-010, title: "Score 5 across three medicines", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, multiple, elderly],
+     patient: {age: 81, sex: male},
+     meds: [{id: m1, text: Syndomp 10}, {id: m2, text: Synfarin 5, label: confirmed_active}, {id: m3, text: Synthocold, label: likely_active}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine, ing.domperidone, ing.warfarin], meds: [m1, m2, m3], severity: moderate}]}}
+  - {id: C09-011, title: "Likely-active chlorphenamine counts", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, reconciliation],
+     meds: [{id: m1, text: Synthocold, label: likely_active}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C09-012, title: "Unknown-status chlorphenamine counts", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, reconciliation],
+     meds: [{id: m1, text: Synthocold, label: unknown}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C09-013, title: "Renewal replaces the record — counted once", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, renewal],
+     meds: [{id: m1, text: Synthocold, label: confirmed_active}, {id: m2, text: Synthocold, replaces: m1}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m2], severity: moderate}]}}
+  - {id: C09-014, title: "Generic chlorphenamine order", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, generic],
+     meds: [{id: m1, text: Chlorphenamine 4 mg}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C09-015, title: "Substance coded by SNOMED id", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, coded],
+     meds: [{id: m1, code: SYN-SUB-0016}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C09-016, title: "Domperidone alone (score 1)", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [negative],
+     meds: [{id: m1, text: Syndomp 10}], expect: {status: performed}}
+  - {id: C09-017, title: "Warfarin alone (score 1)", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [negative],
+     meds: [{id: m1, text: Synfarin 5, label: confirmed_active}], expect: {status: performed}}
+  - {id: C09-018, title: "Non-scoring co-medication is not listed in the finding", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive],
+     meds: [{id: m1, text: Synthocold}, {id: m2, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C09-019, title: "Older adult — same scoring", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, elderly],
+     patient: {age: 88, sex: female}, meds: [{id: m1, text: Synthocold}, {id: m2, text: Synondan 4}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C09-020, title: "Pregnant patient — scoring unchanged", author: claude-code, reviewer: TODO(clinical-review), check: C09, tags: [positive, pregnancy],
+     patient: {age: 28, pregnant: true}, meds: [{id: m1, text: Synthocold}],
+     expect: {status: performed, findings: [{kind: acb_burden, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}

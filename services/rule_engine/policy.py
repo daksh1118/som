@@ -17,7 +17,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
-from knowledge_base.domain import RuleAction, Severity
+from knowledge_base.domain import CriteriaSet, RuleAction, Severity
 from knowledge_base.loader import parse_yaml
 from services.common.config import ConfiguredThreshold
 from services.common.errors import KBIntegrityError
@@ -110,6 +110,98 @@ class OverrideReason(_P):
     display: str
 
 
+class CodeList(_P):
+    """Condition codes by system (ICD-10 matched by prefix, SNOMED exactly)."""
+
+    icd10: tuple[str, ...] = ()
+    snomed: tuple[str, ...] = ()
+
+
+class ConditionPolicy(_P):
+    """C04 and condition matching used by C06/C08."""
+
+    icd10_prefix_match: bool = True
+    active_statuses: tuple[str, ...] = ("active", "recurrence", "relapse")
+    source_ref: str
+
+
+class Band(_P):
+    """``points`` when value < max (or <= max if ``max_inclusive``); the last band has no max."""
+
+    points: int = Field(ge=1, le=3)
+    max: Decimal | None = None
+    max_inclusive: bool = False
+
+
+class HepaticPolicy(_P):
+    """C06 Child-Pugh scoring."""
+
+    liver_disease: CodeList
+    ascites: CodeList
+    encephalopathy: CodeList
+    bilirubin_loinc: tuple[str, ...]
+    albumin_loinc: tuple[str, ...]
+    inr_loinc: tuple[str, ...]
+    lab_max_age: ConfiguredThreshold
+    bilirubin_umol_per_mg_dl: ConfiguredThreshold
+    bilirubin_bands_mg_dl: tuple[Band, ...]
+    albumin_bands_g_dl: tuple[Band, ...]
+    inr_bands: tuple[Band, ...]
+    #: Points when a coded ascites / encephalopathy condition is present (codes do not grade severity).
+    condition_present_points: int = Field(ge=2, le=3)
+    class_b_from: int
+    class_c_from: int
+    action_severity: dict[RuleAction, Severity]
+    source_ref: str
+
+
+class AcbPolicy(_P):
+    """C09."""
+
+    flag_score: ConfiguredThreshold
+    severity: Severity
+    source_ref: str
+
+
+class QtPolicy(_P):
+    """C10."""
+
+    qtc_loinc: tuple[str, ...]
+    qtc_threshold_ms: ConfiguredThreshold
+    qtc_max_age: ConfiguredThreshold
+    known_risk_count_flag: ConfiguredThreshold
+    severity: Severity
+    source_ref: str
+
+
+class PregnancyPolicy(_P):
+    """C12."""
+
+    childbearing_age_from: ConfiguredThreshold
+    childbearing_age_to: ConfiguredThreshold
+    source_ref: str
+
+
+class AwarePolicy(_P):
+    """C13."""
+
+    category_severity: dict[str, Severity]
+    flag_categories: tuple[str, ...]
+    antibiotic_atc_prefixes: tuple[str, ...]
+    require_indication_for: tuple[ActivityLabel, ...]
+    no_indication_severity: Severity
+    source_ref: str
+
+
+class PolypharmacyPolicy(_P):
+    """C14."""
+
+    polypharmacy_count: ConfiguredThreshold
+    hyperpolypharmacy_count: ConfiguredThreshold
+    severity: Severity
+    source_ref: str
+
+
 class PrioritisationPolicy(_P):
     """S7: severity modifiers, tiering, suppression and override reasons."""
 
@@ -122,6 +214,8 @@ class PrioritisationPolicy(_P):
     interruptive_requires_draft: bool = True
     #: ...except contraindicated findings among existing medicines, when this is true.
     interrupt_existing_contraindicated: bool = True
+    #: Checks whose findings are contextual information only (never cards).
+    info_only_checks: tuple[str, ...] = ("C14",)
     override_suppression_window: ConfiguredThreshold
     override_reasons: tuple[OverrideReason, ...] = Field(min_length=1)
     source_ref: str
@@ -140,6 +234,13 @@ class CheckPolicy(_P):
     renal: RenalPolicy
     dose: DosePolicy
     prioritisation: PrioritisationPolicy
+    conditions: ConditionPolicy
+    hepatic: HepaticPolicy
+    acb: AcbPolicy
+    qt: QtPolicy
+    pregnancy: PregnancyPolicy
+    aware: AwarePolicy
+    polypharmacy: PolypharmacyPolicy
 
 
 class LoadedPolicy(_P):
@@ -181,3 +282,18 @@ def render_policy_schema() -> str:
     schema["$id"] = "https://som.health/schemas/check_policy.schema.json"
     schema["description"] = "Generated from services/rule_engine/policy.py — regenerate with: som-kb schema --write"
     return json.dumps(schema, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+def observation_codes(loaded: LoadedPolicy, registry: object | None = None) -> tuple[str, ...]:
+    """Every LOINC code a check may read: policy codes plus the active KB's lab–drug rules."""
+    pol = loaded.policy
+    codes = {*pol.renal.creatinine_loinc, *pol.renal.weight_loinc, *pol.hepatic.bilirubin_loinc,
+             *pol.hepatic.albumin_loinc, *pol.hepatic.inr_loinc, *pol.qt.qtc_loinc, "82810-3"}
+    try:
+        kb = registry.current() if registry is not None else None  # type: ignore[attr-defined]
+    except Exception:  # noqa: BLE001 (KB not loaded: policy codes only)
+        kb = None
+    if kb is not None:
+        for rule in kb.criteria_by_set.get(CriteriaSet.LAB_DRUG, ()):
+            codes.update(rule.logic_json.get("loinc", ()))
+    return tuple(sorted(codes))

@@ -1,5 +1,28 @@
 {
   "$defs": {
+    "AcbPolicy": {
+      "additionalProperties": false,
+      "description": "C09.",
+      "properties": {
+        "flag_score": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "flag_score",
+        "severity",
+        "source_ref"
+      ],
+      "title": "AcbPolicy",
+      "type": "object"
+    },
     "ActivityLabel": {
       "description": "Reconciliation label (S5), plus ``draft`` for orders being written now.",
       "enum": [
@@ -84,6 +107,150 @@
       ],
       "title": "AllergyVerification",
       "type": "string"
+    },
+    "AwarePolicy": {
+      "additionalProperties": false,
+      "description": "C13.",
+      "properties": {
+        "antibiotic_atc_prefixes": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Antibiotic Atc Prefixes",
+          "type": "array"
+        },
+        "category_severity": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Severity"
+          },
+          "title": "Category Severity",
+          "type": "object"
+        },
+        "flag_categories": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Flag Categories",
+          "type": "array"
+        },
+        "no_indication_severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "require_indication_for": {
+          "items": {
+            "$ref": "#/$defs/ActivityLabel"
+          },
+          "title": "Require Indication For",
+          "type": "array"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category_severity",
+        "flag_categories",
+        "antibiotic_atc_prefixes",
+        "require_indication_for",
+        "no_indication_severity",
+        "source_ref"
+      ],
+      "title": "AwarePolicy",
+      "type": "object"
+    },
+    "Band": {
+      "additionalProperties": false,
+      "description": "``points`` when value < max (or <= max if ``max_inclusive``); the last band has no max.",
+      "properties": {
+        "max": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "max_inclusive": {
+          "default": false,
+          "title": "Max Inclusive",
+          "type": "boolean"
+        },
+        "points": {
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Points",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points"
+      ],
+      "title": "Band",
+      "type": "object"
+    },
+    "CodeList": {
+      "additionalProperties": false,
+      "description": "Condition codes by system (ICD-10 matched by prefix, SNOMED exactly).",
+      "properties": {
+        "icd10": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Icd10",
+          "type": "array"
+        },
+        "snomed": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Snomed",
+          "type": "array"
+        }
+      },
+      "title": "CodeList",
+      "type": "object"
+    },
+    "ConditionPolicy": {
+      "additionalProperties": false,
+      "description": "C04 and condition matching used by C06/C08.",
+      "properties": {
+        "active_statuses": {
+          "default": [
+            "active",
+            "recurrence",
+            "relapse"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Active Statuses",
+          "type": "array"
+        },
+        "icd10_prefix_match": {
+          "default": true,
+          "title": "Icd10 Prefix Match",
+          "type": "boolean"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_ref"
+      ],
+      "title": "ConditionPolicy",
+      "type": "object"
     },
     "ConfiguredThreshold": {
       "additionalProperties": false,
@@ -199,6 +366,117 @@
       "title": "DuplicationPolicy",
       "type": "object"
     },
+    "HepaticPolicy": {
+      "additionalProperties": false,
+      "description": "C06 Child-Pugh scoring.",
+      "properties": {
+        "action_severity": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Severity"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/RuleAction"
+          },
+          "title": "Action Severity",
+          "type": "object"
+        },
+        "albumin_bands_g_dl": {
+          "items": {
+            "$ref": "#/$defs/Band"
+          },
+          "title": "Albumin Bands G Dl",
+          "type": "array"
+        },
+        "albumin_loinc": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Albumin Loinc",
+          "type": "array"
+        },
+        "ascites": {
+          "$ref": "#/$defs/CodeList"
+        },
+        "bilirubin_bands_mg_dl": {
+          "items": {
+            "$ref": "#/$defs/Band"
+          },
+          "title": "Bilirubin Bands Mg Dl",
+          "type": "array"
+        },
+        "bilirubin_loinc": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Bilirubin Loinc",
+          "type": "array"
+        },
+        "bilirubin_umol_per_mg_dl": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "class_b_from": {
+          "title": "Class B From",
+          "type": "integer"
+        },
+        "class_c_from": {
+          "title": "Class C From",
+          "type": "integer"
+        },
+        "condition_present_points": {
+          "maximum": 3,
+          "minimum": 2,
+          "title": "Condition Present Points",
+          "type": "integer"
+        },
+        "encephalopathy": {
+          "$ref": "#/$defs/CodeList"
+        },
+        "inr_bands": {
+          "items": {
+            "$ref": "#/$defs/Band"
+          },
+          "title": "Inr Bands",
+          "type": "array"
+        },
+        "inr_loinc": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Inr Loinc",
+          "type": "array"
+        },
+        "lab_max_age": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "liver_disease": {
+          "$ref": "#/$defs/CodeList"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "liver_disease",
+        "ascites",
+        "encephalopathy",
+        "bilirubin_loinc",
+        "albumin_loinc",
+        "inr_loinc",
+        "lab_max_age",
+        "bilirubin_umol_per_mg_dl",
+        "bilirubin_bands_mg_dl",
+        "albumin_bands_g_dl",
+        "inr_bands",
+        "condition_present_points",
+        "class_b_from",
+        "class_c_from",
+        "action_severity",
+        "source_ref"
+      ],
+      "title": "HepaticPolicy",
+      "type": "object"
+    },
     "InteractionPolicy": {
       "additionalProperties": false,
       "description": "C02.",
@@ -233,6 +511,56 @@
       "title": "OverrideReason",
       "type": "object"
     },
+    "PolypharmacyPolicy": {
+      "additionalProperties": false,
+      "description": "C14.",
+      "properties": {
+        "hyperpolypharmacy_count": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "polypharmacy_count": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "polypharmacy_count",
+        "hyperpolypharmacy_count",
+        "severity",
+        "source_ref"
+      ],
+      "title": "PolypharmacyPolicy",
+      "type": "object"
+    },
+    "PregnancyPolicy": {
+      "additionalProperties": false,
+      "description": "C12.",
+      "properties": {
+        "childbearing_age_from": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "childbearing_age_to": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "childbearing_age_from",
+        "childbearing_age_to",
+        "source_ref"
+      ],
+      "title": "PregnancyPolicy",
+      "type": "object"
+    },
     "PrioritisationPolicy": {
       "additionalProperties": false,
       "description": "S7: severity modifiers, tiering, suppression and override reasons.",
@@ -240,6 +568,16 @@
         "escalation_cap": {
           "$ref": "#/$defs/Severity",
           "default": "major"
+        },
+        "info_only_checks": {
+          "default": [
+            "C14"
+          ],
+          "items": {
+            "type": "string"
+          },
+          "title": "Info Only Checks",
+          "type": "array"
         },
         "interrupt_existing_contraindicated": {
           "default": true,
@@ -289,6 +627,45 @@
         "source_ref"
       ],
       "title": "PrioritisationPolicy",
+      "type": "object"
+    },
+    "QtPolicy": {
+      "additionalProperties": false,
+      "description": "C10.",
+      "properties": {
+        "known_risk_count_flag": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "qtc_loinc": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Qtc Loinc",
+          "type": "array"
+        },
+        "qtc_max_age": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "qtc_threshold_ms": {
+          "$ref": "#/$defs/ConfiguredThreshold"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "source_ref": {
+          "title": "Source Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "qtc_loinc",
+        "qtc_threshold_ms",
+        "qtc_max_age",
+        "known_risk_count_flag",
+        "severity",
+        "source_ref"
+      ],
+      "title": "QtPolicy",
       "type": "object"
     },
     "RenalPolicy": {
@@ -416,11 +793,20 @@
   "additionalProperties": false,
   "description": "Generated from services/rule_engine/policy.py — regenerate with: som-kb schema --write",
   "properties": {
+    "acb": {
+      "$ref": "#/$defs/AcbPolicy"
+    },
     "age_bands": {
       "$ref": "#/$defs/AgeBands"
     },
     "allergy": {
       "$ref": "#/$defs/AllergyPolicy"
+    },
+    "aware": {
+      "$ref": "#/$defs/AwarePolicy"
+    },
+    "conditions": {
+      "$ref": "#/$defs/ConditionPolicy"
     },
     "current_activity_labels": {
       "items": {
@@ -436,6 +822,9 @@
     "duplication": {
       "$ref": "#/$defs/DuplicationPolicy"
     },
+    "hepatic": {
+      "$ref": "#/$defs/HepaticPolicy"
+    },
     "interaction": {
       "$ref": "#/$defs/InteractionPolicy"
     },
@@ -443,8 +832,17 @@
       "title": "Label",
       "type": "string"
     },
+    "polypharmacy": {
+      "$ref": "#/$defs/PolypharmacyPolicy"
+    },
+    "pregnancy": {
+      "$ref": "#/$defs/PregnancyPolicy"
+    },
     "prioritisation": {
       "$ref": "#/$defs/PrioritisationPolicy"
+    },
+    "qt": {
+      "$ref": "#/$defs/QtPolicy"
     },
     "renal": {
       "$ref": "#/$defs/RenalPolicy"
@@ -465,7 +863,14 @@
     "allergy",
     "renal",
     "dose",
-    "prioritisation"
+    "prioritisation",
+    "conditions",
+    "hepatic",
+    "acb",
+    "qt",
+    "pregnancy",
+    "aware",
+    "polypharmacy"
   ],
   "title": "CheckPolicy",
   "type": "object"

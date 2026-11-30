@@ -1,0 +1,65 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Synthetic criteria: Beers chlorphenamine (moderate); Beers NSAID + eGFR<30 (major);
+# STOPP duplicate A02BC (moderate); STOPP aspirin + K25 (major); START AF (I48) without warfarin (moderate).
+suite: C08
+kb_source: "SOM synthetic fixture"
+cases:
+  - {id: C08-001, title: "Chlorphenamine (in cold FDC) in an older adult", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, fdc, elderly],
+     patient: {age: 75, sex: male}, meds: [{id: m1, text: Synthocold}],
+     expect: {status: performed, findings: [{kind: beers2023_ingredient_in_older_adult, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C08-002, title: "Age 60 — not applicable", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [negative],
+     patient: {age: 60}, meds: [{id: m1, text: Synthocold}], expect: {status: performed}}
+  - {id: C08-003, title: "Age unknown — NOT_PERFORMED", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [missing-data],
+     patient: {age: null}, meds: [{id: m1, text: Synthocold}], expect: {status: not_performed, reasons_contain: ["Age unknown"]}}
+  - {id: C08-004, title: "Two PPIs (STOPP duplicate class)", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, elderly],
+     patient: {age: 78, sex: female}, meds: [{id: m1, text: Synprazole 20, label: confirmed_active}, {id: m2, text: Synpanto 40}],
+     expect: {status: performed, findings: [{kind: stopp_v3_duplicate_class, ingredients: [ing.omeprazole, ing.pantoprazole], meds: [m1, m2], severity: moderate}]}}
+  - {id: C08-005, title: "Aspirin with peptic ulcer (STOPP)", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, elderly],
+     patient: {age: 70, conditions: [{code: K25.1}]}, meds: [{id: m1, text: Synaspirin 75}],
+     expect: {status: performed, findings: [{kind: stopp_v3_drug_with_condition, ingredients: [ing.aspirin], meds: [m1], severity: major}]}}
+  - {id: C08-006, title: "Aspirin without ulcer", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [negative, elderly],
+     patient: {age: 70}, meds: [{id: m1, text: Synaspirin 75}], expect: {status: performed}}
+  - {id: C08-007, title: "Atrial fibrillation without anticoagulant — potential omission (START)", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, elderly],
+     patient: {age: 80, conditions: [{code: I48}]}, meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: start_v3_condition_without_drug, ingredients: [ing.warfarin], meds: [], severity: moderate}]}}
+  - {id: C08-008, title: "AF with warfarin — no omission", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [negative, elderly],
+     patient: {age: 80, conditions: [{code: I48}]}, meds: [{id: m1, text: Synfarin 5, label: confirmed_active}], expect: {status: performed}}
+  - {id: C08-009, title: "AF subcode I48.1 matches", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, coding],
+     patient: {age: 72, conditions: [{code: I48.1}]}, meds: [{id: m1, text: Synpril 10}],
+     expect: {status: performed, findings: [{kind: start_v3_condition_without_drug, ingredients: [ing.warfarin], meds: [], severity: moderate}]}}
+  - {id: C08-010, title: "Ibuprofen with eGFR 27.5 (Beers)", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, elderly],
+     patient: {age: 75, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 5}]}, meds: [{id: m1, text: Synbrufen 400}],
+     expect: {status: performed, findings: [{kind: beers2023_drug_with_egfr_below, ingredients: [ing.ibuprofen], meds: [m1], severity: major}]}}
+  - {id: C08-011, title: "Ibuprofen with normal eGFR", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [negative],
+     patient: {age: 75, sex: male, labs: [{code: "2160-0", value: 1.0, unit: mg/dL, days_ago: 5}]}, meds: [{id: m1, text: Synbrufen 400}],
+     expect: {status: performed}}
+  - {id: C08-012, title: "Ibuprofen without creatinine — eGFR criterion not evaluated", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [missing-data],
+     patient: {age: 75, sex: male}, meds: [{id: m1, text: Synbrufen 400}],
+     expect: {status: partial, reasons_contain: ["eGFR not available"]}}
+  - {id: C08-013, title: "Conditions unavailable — condition criteria not evaluated", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [degradation],
+     patient: {age: 75, conditions_available: false}, meds: [{id: m1, text: Synaspirin 75}],
+     expect: {status: partial, reasons_contain: ["crit.syn.stopp.0002: conditions unavailable", "crit.syn.start.0001: conditions unavailable"]}}
+  - {id: C08-014, title: "Conditions unavailable, no condition-dependent drug — START still unevaluable", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [degradation],
+     patient: {age: 75, conditions_available: false}, meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: partial, reasons_contain: ["crit.syn.start.0001: conditions unavailable"]}}
+  - {id: C08-015, title: "Exactly 65 — applies", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, boundary],
+     patient: {age: 65}, meds: [{id: m1, text: Synthocold}],
+     expect: {status: performed, findings: [{kind: beers2023_ingredient_in_older_adult, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}
+  - {id: C08-016, title: "Historical chlorphenamine", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [negative, reconciliation],
+     patient: {age: 75}, meds: [{id: m1, text: Synthocold, label: historical}], expect: {status: performed}}
+  - {id: C08-017, title: "Beers and STOPP findings together", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, multiple],
+     patient: {age: 82}, meds: [{id: m1, text: Synthocold}, {id: m2, text: Synprazole 20, label: confirmed_active}, {id: m3, text: Synpanto 40}],
+     expect: {status: performed, findings: [
+       {kind: beers2023_ingredient_in_older_adult, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate},
+       {kind: stopp_v3_duplicate_class, ingredients: [ing.omeprazole, ing.pantoprazole], meds: [m2, m3], severity: moderate}]}}
+  - {id: C08-018, title: "Naproxen with low eGFR", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive],
+     patient: {age: 75, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 5}]}, meds: [{id: m1, text: Synaprox 250, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: beers2023_drug_with_egfr_below, ingredients: [ing.naproxen], meds: [m1], severity: major}]}}
+  - {id: C08-019, title: "AF with only historical warfarin — omission", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [positive, reconciliation],
+     patient: {age: 76, conditions: [{code: I48}]}, meds: [{id: m1, text: Synfarin 5, label: historical}],
+     expect: {status: performed, findings: [{kind: start_v3_condition_without_drug, ingredients: [ing.warfarin], meds: [], severity: moderate}]}}
+  - {id: C08-020, title: "Resolved ulcer — no STOPP finding", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [negative],
+     patient: {age: 70, conditions: [{code: K25, status: resolved}]}, meds: [{id: m1, text: Synaspirin 75}], expect: {status: performed}}
+  - {id: C08-021, title: "History unavailable — drafts still assessed", author: claude-code, reviewer: TODO(clinical-review), check: C08, tags: [degradation],
+     patient: {age: 75, history_available: false}, meds: [{id: m1, text: Synthocold}],
+     expect: {status: partial, reasons_contain: ["Patient history unavailable"],
+              findings: [{kind: beers2023_ingredient_in_older_adult, ingredients: [ing.chlorphenamine], meds: [m1], severity: moderate}]}}

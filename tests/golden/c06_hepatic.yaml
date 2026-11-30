@@ -1,0 +1,80 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. KB: simvastatin class C avoid; paracetamol class C reduce, class B monitor.
+# Child-Pugh points: bilirubin <2/2–3/>3 mg/dL; albumin >3.5/2.8–3.5/<2.8 g/dL; INR <1.7/1.7–2.3/>2.3; A 5–6, B 7–9, C 10–15.
+# Lab panels (LOINC 1975-2 bilirubin, 1751-7 albumin, 6301-6 INR):
+#   A: 1.0 / 4.0 / 1.0 → 1+1+1 (+1+1) = 5;  B: 2.5 / 3.0 / 1.5 → 2+2+1 (+1+1) = 7;  C: 3.5 / 2.5 / 2.5 → 3+3+3 (+1+1) = 11
+suite: C06
+kb_source: "SOM synthetic fixture"
+x-panels:
+  - &A [{code: "1975-2", value: 1.0, unit: mg/dL, days_ago: 5}, {code: "1751-7", value: 4.0, unit: g/dL, days_ago: 5}, {code: "6301-6", value: 1.0, unit: "1", days_ago: 5}]
+  - &B [{code: "1975-2", value: 2.5, unit: mg/dL, days_ago: 5}, {code: "1751-7", value: 3.0, unit: g/dL, days_ago: 5}, {code: "6301-6", value: 1.5, unit: "1", days_ago: 5}]
+  - &C [{code: "1975-2", value: 3.5, unit: mg/dL, days_ago: 5}, {code: "1751-7", value: 2.5, unit: g/dL, days_ago: 5}, {code: "6301-6", value: 2.5, unit: "1", days_ago: 5}]
+  - &cirrhosis [{code: K74.6}]
+cases:
+  - {id: C06-001, title: "Simvastatin in Child-Pugh C", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive],
+     patient: {conditions: *cirrhosis, labs: *C}, meds: [{id: m1, text: Synvastin 20, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: hepatic_avoid, ingredients: [ing.simvastatin], meds: [m1], severity: major}]}}
+  - {id: C06-002, title: "Paracetamol in class C — reduce", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive],
+     patient: {conditions: *cirrhosis, labs: *C}, meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: hepatic_reduce, ingredients: [ing.paracetamol], meds: [m1], severity: moderate}]}}
+  - {id: C06-003, title: "Paracetamol in class B — monitor", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive],
+     patient: {conditions: *cirrhosis, labs: *B}, meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: hepatic_monitor, ingredients: [ing.paracetamol], meds: [m1], severity: minor}]}}
+  - {id: C06-004, title: "Simvastatin in class B — KB rule is class C only", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [negative],
+     patient: {conditions: *cirrhosis, labs: *B}, meds: [{id: m1, text: Synvastin 20}], expect: {status: performed}}
+  - {id: C06-005, title: "Paracetamol in class A", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [negative],
+     patient: {conditions: *cirrhosis, labs: *A}, meds: [{id: m1, text: Synthamol 500}], expect: {status: performed}}
+  - {id: C06-006, title: "No liver disease recorded — Child-Pugh not computed", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [negative],
+     patient: {labs: *C}, meds: [{id: m1, text: Synvastin 20}], expect: {status: performed}}
+  - {id: C06-007, title: "Conditions unavailable — NOT_PERFORMED", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [degradation],
+     patient: {conditions_available: false, labs: *C}, meds: [{id: m1, text: Synvastin 20}],
+     expect: {status: not_performed, reasons_contain: ["liver disease status unknown"]}}
+  - {id: C06-008, title: "Labs unavailable with cirrhosis — NOT_PERFORMED", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [degradation],
+     patient: {conditions: *cirrhosis, labs_available: false}, meds: [{id: m1, text: Synvastin 20}],
+     expect: {status: not_performed, reasons_contain: ["Laboratory results unavailable"]}}
+  - {id: C06-009, title: "No hepatic-rule medicine", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [negative],
+     patient: {conditions: *cirrhosis, labs: *C}, meds: [{id: m1, text: Synfarin 5}], expect: {status: performed}}
+  - {id: C06-010, title: "Albumin missing — score 9–11 (B–C), class-B rules applied, PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [missing-data],
+     patient: {conditions: *cirrhosis, labs: [{code: "1975-2", value: 3.5, unit: mg/dL, days_ago: 5}, {code: "6301-6", value: 2.5, unit: "1", days_ago: 5}]},
+     meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: partial, reasons_contain: ["Child-Pugh incomplete (missing: albumin)", "class B–C"],
+              findings: [{kind: hepatic_monitor, ingredients: [ing.paracetamol], meds: [m1], severity: minor}]}}
+  - {id: C06-011, title: "All labs missing — class A–C, no definite rule", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [missing-data],
+     patient: {conditions: *cirrhosis}, meds: [{id: m1, text: Synvastin 20}],
+     expect: {status: partial, reasons_contain: ["class A–C"]}}
+  - {id: C06-012, title: "Bilirubin in µmol/L (59.85 µmol/L = 3.5 mg/dL)", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive, units],
+     patient: {conditions: *cirrhosis, labs: [{code: "14631-6", value: 59.85, unit: umol/L, days_ago: 5}, {code: "1751-7", value: 2.5, unit: g/dL, days_ago: 5}, {code: "6301-6", value: 2.5, unit: "1", days_ago: 5}]},
+     meds: [{id: m1, text: Synvastin 20}],
+     expect: {status: performed, findings: [{kind: hepatic_avoid, ingredients: [ing.simvastatin], meds: [m1], severity: major}]}}
+  - {id: C06-013, title: "Albumin in g/L (25 g/L = 2.5 g/dL)", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive, units],
+     patient: {conditions: *cirrhosis, labs: [{code: "1975-2", value: 3.5, unit: mg/dL, days_ago: 5}, {code: "1751-7", value: 25, unit: g/L, days_ago: 5}, {code: "6301-6", value: 2.5, unit: "1", days_ago: 5}]},
+     meds: [{id: m1, text: Synvastin 20}],
+     expect: {status: performed, findings: [{kind: hepatic_avoid, ingredients: [ing.simvastatin], meds: [m1], severity: major}]}}
+  - {id: C06-014, title: "Ascites code adds points (2+2+1+2+1 = 8, class B)", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive],
+     patient: {conditions: [{code: K74.6}, {code: R18}], labs: [{code: "1975-2", value: 2.5, unit: mg/dL, days_ago: 5}, {code: "1751-7", value: 3.0, unit: g/dL, days_ago: 5}, {code: "6301-6", value: 1.0, unit: "1", days_ago: 5}]},
+     meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: hepatic_monitor, ingredients: [ing.paracetamol], meds: [m1], severity: minor}]}}
+  - {id: C06-015, title: "Ascites and encephalopathy codes with class-A labs (1+1+1+2+2 = 7, class B)", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive],
+     patient: {conditions: [{code: K74.6}, {code: R18}, {code: K72.9}], labs: *A}, meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: hepatic_monitor, ingredients: [ing.paracetamol], meds: [m1], severity: minor}]}}
+  - {id: C06-016, title: "Bilirubin exactly 2.0 scores 2 (boundary)", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive, boundary],
+     patient: {conditions: *cirrhosis, labs: [{code: "1975-2", value: 2.0, unit: mg/dL, days_ago: 5}, {code: "1751-7", value: 3.0, unit: g/dL, days_ago: 5}, {code: "6301-6", value: 1.0, unit: "1", days_ago: 5}]},
+     meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: hepatic_monitor, ingredients: [ing.paracetamol], meds: [m1], severity: minor}]}}
+  - {id: C06-017, title: "Albumin 3.5 and INR 1.7 both score 2 (boundaries)", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive, boundary],
+     patient: {conditions: *cirrhosis, labs: [{code: "1975-2", value: 1.0, unit: mg/dL, days_ago: 5}, {code: "1751-7", value: 3.5, unit: g/dL, days_ago: 5}, {code: "6301-6", value: 1.7, unit: "1", days_ago: 5}]},
+     meds: [{id: m1, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: hepatic_monitor, ingredients: [ing.paracetamol], meds: [m1], severity: minor}]}}
+  - {id: C06-018, title: "Labs older than the 30-day look-back are not used", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [missing-data, stale],
+     patient: {conditions: *cirrhosis, labs: [{code: "1975-2", value: 3.5, unit: mg/dL, days_ago: 40}, {code: "1751-7", value: 2.5, unit: g/dL, days_ago: 40}, {code: "6301-6", value: 2.5, unit: "1", days_ago: 40}]},
+     meds: [{id: m1, text: Synvastin 20}],
+     expect: {status: partial, reasons_contain: ["class A–C"]}}
+  - {id: C06-019, title: "Historical simvastatin", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [negative, reconciliation],
+     patient: {conditions: *cirrhosis, labs: *C}, meds: [{id: m1, text: Synvastin 20, label: historical}], expect: {status: performed}}
+  - {id: C06-020, title: "Alcoholic cirrhosis, two hepatic-rule medicines", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive, multiple, elderly],
+     patient: {age: 70, sex: male, conditions: [{code: K70.3}], labs: *C},
+     meds: [{id: m1, text: Synvastin 20, label: confirmed_active}, {id: m2, text: Synthamol 500}],
+     expect: {status: performed, findings: [{kind: hepatic_avoid, ingredients: [ing.simvastatin], meds: [m1], severity: major},
+                                            {kind: hepatic_reduce, ingredients: [ing.paracetamol], meds: [m2], severity: moderate}]}}
+  - {id: C06-021, title: "Paracetamol inside cold FDC in class C", author: claude-code, reviewer: TODO(clinical-review), check: C06, tags: [positive, fdc],
+     patient: {conditions: *cirrhosis, labs: *C}, meds: [{id: m1, text: Synthocold}],
+     expect: {status: performed, findings: [{kind: hepatic_reduce, ingredients: [ing.paracetamol], meds: [m1], severity: moderate}]}}

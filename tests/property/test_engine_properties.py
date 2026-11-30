@@ -158,4 +158,5 @@ def test_never_silent_when_incomplete(kb: InMemoryKB, names: list[str], allergy:
     for c in res.checks:  # type: ignore[attr-defined]
         if c.status is not CheckStatus.PERFORMED:
             assert c.reasons, c.code
-    assert not res.may_state_no_problems  # type: ignore[attr-defined]  # C04/C06/C08–C14 pending
+    # Invariant: "no problems" may only be stated when every check was fully performed.
+    assert not res.may_state_no_problems or res.complete  # type: ignore[attr-defined]

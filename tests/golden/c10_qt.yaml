@@ -1,0 +1,57 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Synthetic QT categories: known risk = clarithromycin, ondansetron, domperidone;
+# conditional = omeprazole. Flag ≥ 2 known-risk, or 1 + QTc (LOINC 8636-3) > 500 ms within 30 days.
+suite: C10
+kb_source: "SOM synthetic fixture"
+cases:
+  - {id: C10-001, title: "Two known-risk medicines", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [positive],
+     meds: [{id: m1, text: Synclar 500}, {id: m2, text: Synondan 4}],
+     expect: {status: performed, findings: [{kind: qt_multiple_known_risk, ingredients: [ing.clarithromycin, ing.ondansetron], meds: [m1, m2], severity: major}]}}
+  - {id: C10-002, title: "One known-risk medicine without QTc — PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [missing-data],
+     meds: [{id: m1, text: Synondan 4}], expect: {status: partial, reasons_contain: ["QTc not assessed"]}}
+  - {id: C10-003, title: "One known-risk medicine with QTc 520 ms", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [positive],
+     patient: {labs: [{code: "8636-3", value: 520, unit: ms, days_ago: 2}]}, meds: [{id: m1, text: Synondan 4}],
+     expect: {status: performed, findings: [{kind: qt_known_risk_with_long_qtc, ingredients: [ing.ondansetron], meds: [m1], severity: major}]}}
+  - {id: C10-004, title: "One known-risk medicine with QTc 480 ms", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [negative],
+     patient: {labs: [{code: "8636-3", value: 480, unit: ms, days_ago: 2}]}, meds: [{id: m1, text: Synondan 4}], expect: {status: performed}}
+  - {id: C10-005, title: "Conditional-risk drug does not count", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [missing-data],
+     meds: [{id: m1, text: Synondan 4}, {id: m2, text: Synprazole 20}], expect: {status: partial, reasons_contain: ["QTc not assessed"]}}
+  - {id: C10-006, title: "Three known-risk medicines", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [positive, multiple],
+     meds: [{id: m1, text: Synclar 500}, {id: m2, text: Synondan 4}, {id: m3, text: Syndomp 10, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: qt_multiple_known_risk, ingredients: [ing.clarithromycin, ing.domperidone, ing.ondansetron], meds: [m1, m2, m3], severity: major}]}}
+  - {id: C10-007, title: "No QT-risk medicine", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [negative],
+     meds: [{id: m1, text: Synthamol 500}], expect: {status: performed}}
+  - {id: C10-008, title: "Historical clarithromycin not counted", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [missing-data, reconciliation],
+     meds: [{id: m1, text: Synclar 500, label: historical}, {id: m2, text: Synondan 4}], expect: {status: partial, reasons_contain: ["QTc not assessed"]}}
+  - {id: C10-009, title: "Labs unavailable with one known-risk drug — PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [degradation],
+     patient: {labs_available: false}, meds: [{id: m1, text: Synondan 4}], expect: {status: partial, reasons_contain: ["QTc not assessed"]}}
+  - {id: C10-010, title: "QTc 40 days old (window 30)", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [missing-data, stale],
+     patient: {labs: [{code: "8636-3", value: 530, unit: ms, days_ago: 40}]}, meds: [{id: m1, text: Synondan 4}],
+     expect: {status: partial, reasons_contain: ["QTc not assessed"]}}
+  - {id: C10-011, title: "QTc exactly 500 ms is not above threshold", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [negative, boundary],
+     patient: {labs: [{code: "8636-3", value: 500, unit: ms, days_ago: 2}]}, meds: [{id: m1, text: Synondan 4}], expect: {status: performed}}
+  - {id: C10-012, title: "QTc reported in seconds (0.52 s = 520 ms)", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [positive, units],
+     patient: {labs: [{code: "8636-3", value: 0.52, unit: s, days_ago: 2}]}, meds: [{id: m1, text: Syndomp 10}],
+     expect: {status: performed, findings: [{kind: qt_known_risk_with_long_qtc, ingredients: [ing.domperidone], meds: [m1], severity: major}]}}
+  - {id: C10-013, title: "Two known-risk with normal QTc — still flagged (count rule)", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [positive],
+     patient: {labs: [{code: "8636-3", value: 430, unit: ms, days_ago: 2}]}, meds: [{id: m1, text: Synclar 500}, {id: m2, text: Syndomp 10}],
+     expect: {status: performed, findings: [{kind: qt_multiple_known_risk, ingredients: [ing.clarithromycin, ing.domperidone], meds: [m1, m2], severity: major}]}}
+  - {id: C10-014, title: "Domperidone and clarithromycin (draft) with active domperidone", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [positive],
+     meds: [{id: m1, text: Syndomp 10, label: confirmed_active}, {id: m2, text: Synclar 500}],
+     expect: {status: performed, findings: [{kind: qt_multiple_known_risk, ingredients: [ing.clarithromycin, ing.domperidone], meds: [m1, m2], severity: major}]}}
+  - {id: C10-015, title: "Same ingredient twice counts once", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [missing-data],
+     meds: [{id: m1, text: Synclar 500, label: confirmed_active}, {id: m2, text: Synclar 500}], expect: {status: partial, reasons_contain: ["QTc not assessed"]}}
+  - {id: C10-016, title: "Unmapped medicine with two known-risk drugs", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [missing-data],
+     meds: [{id: m1, text: Qwertyx Forte}, {id: m2, text: Synclar 500}, {id: m3, text: Synondan 4}],
+     expect: {status: partial, reasons_contain: ["m1"], findings: [{kind: qt_multiple_known_risk, ingredients: [ing.clarithromycin, ing.ondansetron], meds: [m2, m3], severity: major}]}}
+  - {id: C10-017, title: "Likely-active ondansetron with drafted clarithromycin", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [positive, reconciliation],
+     meds: [{id: m1, text: Synondan 4, label: likely_active}, {id: m2, text: Synclar 500}],
+     expect: {status: performed, findings: [{kind: qt_multiple_known_risk, ingredients: [ing.clarithromycin, ing.ondansetron], meds: [m1, m2], severity: major}]}}
+  - {id: C10-018, title: "Preliminary QTc not used", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [missing-data],
+     patient: {labs: [{code: "8636-3", value: 530, unit: ms, days_ago: 1, status: preliminary}]}, meds: [{id: m1, text: Synondan 4}],
+     expect: {status: partial, reasons_contain: ["QTc not assessed"]}}
+  - {id: C10-019, title: "Renewal — superseded record not counted", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [missing-data, renewal],
+     meds: [{id: m1, text: Synondan 4, label: confirmed_active}, {id: m2, text: Synondan 4, replaces: m1}],
+     expect: {status: partial, reasons_contain: ["QTc not assessed"]}}
+  - {id: C10-020, title: "Generic-name orders", author: claude-code, reviewer: TODO(clinical-review), check: C10, tags: [positive, generic, elderly],
+     patient: {age: 79, sex: male}, meds: [{id: m1, text: Ondansetron 4 mg}, {id: m2, text: Domperidone 10 mg}],
+     expect: {status: performed, findings: [{kind: qt_multiple_known_risk, ingredients: [ing.domperidone, ing.ondansetron], meds: [m1, m2], severity: major}]}}

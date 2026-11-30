@@ -16,6 +16,7 @@ from services.context.mapping import (
     map_observations,
     map_requests,
     map_statements,
+    pregnancy_status,
     sex,
 )
 from services.context.reconciliation import reconcile
@@ -60,5 +61,7 @@ def assemble(
         observations=map_observations(res.get("Observation", [])),
         history_available=fetched.history_available,
         labs_available="Observation" not in missing,
+        conditions_available="Condition" not in missing,
+        pregnant=pregnancy_status(res.get("Observation", []), as_of) if "Observation" not in missing else None,
     )
     return AssembledContext(patient, history, facility_of(p) if p else None, fetched.warnings)

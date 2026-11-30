@@ -50,9 +50,14 @@ def _cmd_validate(args: argparse.Namespace) -> int:
 
 
 def _cmd_schema(args: argparse.Namespace) -> int:
+    from knowledge_base.criteria import CRITERIA_SCHEMA_PATH, render_logic_schema  # noqa: PLC0415
     from services.rule_engine.policy import POLICY_SCHEMA_PATH, render_policy_schema  # noqa: PLC0415
 
-    schemas = ((BUNDLE_SCHEMA_PATH, render_bundle_schema()), (POLICY_SCHEMA_PATH, render_policy_schema()))
+    schemas = (
+        (BUNDLE_SCHEMA_PATH, render_bundle_schema()),
+        (POLICY_SCHEMA_PATH, render_policy_schema()),
+        (CRITERIA_SCHEMA_PATH, render_logic_schema()),
+    )
     if args.write:
         for path, rendered in schemas:
             path.write_text(rendered, encoding="utf-8")

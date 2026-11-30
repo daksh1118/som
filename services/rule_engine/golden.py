@@ -30,6 +30,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -49,6 +50,7 @@ from services.rule_engine.inputs import (
     AllergyCriticality,
     AllergyHistory,
     AllergyVerification,
+    Condition,
     DoseInstruction,
     EngineInput,
     MedicationEntry,
@@ -92,6 +94,14 @@ class GoldenAllergy(_G):
     clinical_status: str = "active"
 
 
+class GoldenCondition(_G):
+    """A coded condition (ICD-10 by default)."""
+
+    code: str
+    system: str = "http://hl7.org/fhir/sid/icd-10"
+    status: str = "active"
+
+
 class GoldenPatient(_G):
     """Patient facts for a case."""
 
@@ -102,6 +112,10 @@ class GoldenPatient(_G):
     labs: tuple[GoldenLab, ...] = ()
     history_available: bool = True
     labs_available: bool = True
+    conditions: tuple[GoldenCondition, ...] = ()
+    conditions_available: bool = True
+    pregnant: bool | None = None
+    lactating: bool | None = None
 
 
 class GoldenMed(_G):
@@ -118,6 +132,7 @@ class GoldenMed(_G):
     max_per_day: Decimal | None = None
     route: str = "oral"
     replaces: str | None = None
+    indications: tuple[str, ...] = ()
     expect_resolution: ResolutionStatus | None = None
 
 
@@ -164,6 +179,8 @@ class GoldenSuite(_G):
     suite: str
     kb_source: str
     cases: tuple[GoldenCase, ...]
+    #: YAML anchor definitions shared by cases (ignored by the runner).
+    x_panels: Any = Field(default=None, alias="x-panels")
 
 
 @dataclass(frozen=True, slots=True)
@@ -240,6 +257,7 @@ def build_input(case: GoldenCase, normaliser: Normaliser) -> tuple[EngineInput, 
         meds.append(MedicationEntry(
             entry_id=gm.id, display=gm.text or gm.code or gm.id, activity=gm.label, resolution=res.status,
             product_id=res.product_id, components=res.components, route=gm.route, replaces=gm.replaces,
+            indication_codes=gm.indications,
             dosage=DoseInstruction(dose=parse_quantity(gm.dose) if gm.dose else None,
                                    timing=parse_timing(gm.timing) if gm.timing else None,
                                    as_needed=gm.prn, max_administrations_per_day=gm.max_per_day),
@@ -248,6 +266,10 @@ def build_input(case: GoldenCase, normaliser: Normaliser) -> tuple[EngineInput, 
     patient = PatientContext(
         age_years=p.age, sex=p.sex, allergy_history=p.allergy_history, history_available=p.history_available,
         labs_available=p.labs_available,
+        conditions_available=p.conditions_available,
+        pregnant=p.pregnant,
+        lactating=p.lactating,
+        conditions=tuple(Condition(system=c.system, code=c.code, clinical_status=c.status) for c in p.conditions),
         allergies=tuple(Allergy(record_id=a.id, ingredient_id=a.ingredient, allergy_class_code=a.class_code,
                                 display=a.text, verification=a.verification, criticality=a.criticality,
                                 clinical_status=a.clinical_status) for a in p.allergies),

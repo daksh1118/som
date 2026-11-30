@@ -2,7 +2,7 @@
 # TODO(clinical-review): EVERY severity, window, age band and code list below is an
 # engineering default derived from the specification and has NOT been signed off by a
 # pharmacist. `clinically_reviewed: false` stays until a named reviewer signs.
-version: "0.3.0"
+version: "0.4.0"
 label: "Default check policy — unreviewed engineering defaults"
 
 # Which reconciliation labels count as "current" medicines for C01/C02/C03/C05/C07.
@@ -75,3 +75,62 @@ prioritisation:
     - {code: alert-not-applicable, display: "Alert not applicable to this patient"}
     - {code: other, display: "Other (comment required)"}
   source_ref: "policy:prioritisation (prompt.md §S7) TODO(clinical-review)"
+
+# --- Phase 6 checks. TODO(clinical-review): every value and code list. ---
+conditions:
+  icd10_prefix_match: true          # rule K25 matches condition K25.3
+  active_statuses: [active, recurrence, relapse]
+  source_ref: "policy:conditions (prompt.md §C04) TODO(clinical-review)"
+
+hepatic:
+  # Child-Pugh is computed only when chronic liver disease is recorded (ICD-10 K70–K76 categories).
+  liver_disease: {icd10: [K70, K71, K72, K73, K74, K75, K76]}
+  ascites: {icd10: [R18]}
+  encephalopathy: {icd10: [K72]}   # TODO(terminology-review): proxy; ICD-10 has no dedicated hepatic encephalopathy code
+  # LOINC: 1975-2 Bilirubin.total [Mass/volume]; 1751-7 Albumin [Mass/volume]; 6301-6 INR.
+  bilirubin_loinc: ["1975-2", "14631-6"]
+  albumin_loinc: ["1751-7"]
+  inr_loinc: ["6301-6"]
+  lab_max_age: {value: 30, unit: d, source_ref: "TODO(clinical-review): Child-Pugh lab look-back"}
+  bilirubin_umol_per_mg_dl: {value: 17.1, unit: "1", source_ref: "bilirubin molar mass 584.66 g/mol (1 mg/dL = 17.1 µmol/L)"}
+  # Child-Pugh (Pugh et al. 1973): bilirubin <2, 2–3, >3 mg/dL; albumin >3.5, 2.8–3.5, <2.8 g/dL; INR <1.7, 1.7–2.3, >2.3.
+  bilirubin_bands_mg_dl: [{points: 1, max: 2}, {points: 2, max: 3, max_inclusive: true}, {points: 3}]
+  albumin_bands_g_dl: [{points: 3, max: 2.8}, {points: 2, max: 3.5, max_inclusive: true}, {points: 1}]
+  inr_bands: [{points: 1, max: 1.7}, {points: 2, max: 2.3, max_inclusive: true}, {points: 3}]
+  condition_present_points: 2
+  class_b_from: 7
+  class_c_from: 10
+  action_severity: {avoid: major, reduce: moderate, monitor: minor}
+  source_ref: "Child-Pugh score (Pugh RN et al., Br J Surg 1973) via policy:hepatic TODO(clinical-review)"
+
+acb:
+  flag_score: {value: 3, unit: "1", source_ref: "prompt.md §C09 (flag at ≥ 3)"}
+  severity: moderate
+  source_ref: "policy:acb (prompt.md §C09) TODO(clinical-review)"
+
+qt:
+  qtc_loinc: ["8636-3"]   # QTc interval. TODO(terminology-review)
+  qtc_threshold_ms: {value: 500, unit: ms, source_ref: "TODO(clinical-review): QTc threshold (spec: 'threshold')"}
+  qtc_max_age: {value: 30, unit: d, source_ref: "TODO(clinical-review): QTc look-back"}
+  known_risk_count_flag: {value: 2, unit: "1", source_ref: "prompt.md §C10 (flag ≥ 2)"}
+  severity: major
+  source_ref: "policy:qt (prompt.md §C10) TODO(clinical-review)"
+
+pregnancy:
+  childbearing_age_from: {value: 12, unit: a, source_ref: "TODO(clinical-review): childbearing age band"}
+  childbearing_age_to: {value: 55, unit: a, source_ref: "TODO(clinical-review): childbearing age band"}
+  source_ref: "policy:pregnancy (prompt.md §C12) TODO(clinical-review)"
+
+aware:
+  category_severity: {access: minor, watch: minor, reserve: moderate, not_recommended: major}
+  flag_categories: [watch, reserve, not_recommended]
+  antibiotic_atc_prefixes: [J01]
+  require_indication_for: [draft]
+  no_indication_severity: minor
+  source_ref: "policy:aware (prompt.md §C13; WHO AWaRe) TODO(clinical-review)"
+
+polypharmacy:
+  polypharmacy_count: {value: 5, unit: "1", source_ref: "prompt.md §C14 (≥ 5)"}
+  hyperpolypharmacy_count: {value: 10, unit: "1", source_ref: "prompt.md §C14 (≥ 10)"}
+  severity: minor
+  source_ref: "policy:polypharmacy (prompt.md §C14)"

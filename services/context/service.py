@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -99,7 +100,7 @@ class ContextService:
         *,
         ttl_s: int,
         hash_key: str,
-        lab_loinc: tuple[str, ...],
+        lab_loinc: tuple[str, ...] | Callable[[], tuple[str, ...]],
     ) -> None:
         self._fhir = fhir
         self._cache = cache
@@ -107,6 +108,9 @@ class ContextService:
         self._ttl = ttl_s
         self._hash_key = hash_key
         self._loinc = lab_loinc
+
+    def _codes(self) -> tuple[str, ...]:
+        return self._loinc() if callable(self._loinc) else self._loinc
 
     def _queries(self, patient_ref: str, as_of: dt.datetime) -> dict[str, dict[str, str]]:
         since = (as_of - dt.timedelta(days=self._settings.history_lookback_days)).date().isoformat()
@@ -126,7 +130,7 @@ class ContextService:
             "Condition": {"patient": patient_ref},
             "Observation": {
                 "patient": patient_ref,
-                "code": ",".join(f"http://loinc.org|{c}" for c in self._loinc),
+                "code": ",".join(f"http://loinc.org|{c}" for c in self._codes()),
                 "date": f"ge{since}",
                 "_sort": "-date",
             },

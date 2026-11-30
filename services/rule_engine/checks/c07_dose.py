@@ -131,13 +131,16 @@ def evaluate(ctx: CheckContext) -> CheckResult:  # noqa: PLR0912, PLR0915
         for comp in med.components:
             iid = comp.ingredient_id
             if group is None and ctx.kb.dose_limit_age_groups.get(iid, frozenset()) - {AgeGroup.ANY}:
-                reasons.append(f"{med.entry_id}: age unknown; age-specific limits for "
-                               f"{ingredient_name(ctx.kb, iid)} not applied")
+                reasons.append(
+                    f"{med.entry_id}: age unknown; age-specific limits for {ingredient_name(ctx.kb, iid)} not applied"
+                )
             limit = ctx.kb.dose_limit(iid, route, group or AgeGroup.ANY)
             if limit is None:
                 if iid in ctx.kb.dose_limit_age_groups and group is not None:
-                    reasons.append(f"{med.entry_id}: KB has dose limits for {ingredient_name(ctx.kb, iid)} "
-                                   f"but none for route '{route.value}' / age group '{group.value}'")
+                    reasons.append(
+                        f"{med.entry_id}: KB has dose limits for {ingredient_name(ctx.kb, iid)} "
+                        f"but none for route '{route.value}' / age group '{group.value}'"
+                    )
                 continue
             limits[(iid, route)] = limit
             try:
@@ -148,24 +151,38 @@ def evaluate(ctx: CheckContext) -> CheckResult:  # noqa: PLR0912, PLR0915
                 continue
             base_unit = to_base(Quantity(value=Decimal(1), unit=limit.unit_ucum)).unit
             if amount.unit != base_unit:
-                reasons.append(f"{med.entry_id}: dose unit not comparable with KB limit for "
-                               f"{ingredient_name(ctx.kb, iid)}")
+                reasons.append(
+                    f"{med.entry_id}: dose unit not comparable with KB limit for {ingredient_name(ctx.kb, iid)}"
+                )
                 contributions[(iid, route)].append(_Contribution(med, None))
                 continue
             name = ingredient_name(ctx.kb, iid)
-            common = {"limit_route": limit.route.value, "limit_age_group": limit.age_group.value,
-                      "limit_unit": limit.unit_ucum}
+            common = {
+                "limit_route": limit.route.value,
+                "limit_age_group": limit.age_group.value,
+                "limit_unit": limit.unit_ucum,
+            }
             if limit.max_single is not None:
                 max_single = to_base(Quantity(value=limit.max_single, unit=limit.unit_ucum))
                 if amount.value > max_single.value:
-                    findings.append(make_finding(
-                        CODE, "dose_single", pol.single_dose_severity,
-                        f"Dose: {name} {_fmt(amount, limit.unit_ucum)} per dose in {med.display} exceeds KB "
-                        f"maximum {_fmt(max_single, limit.unit_ucum)}",
-                        [med], [iid], rule_ref=f"kb:dose_limit:{iid}:{limit.route.value}:{limit.age_group.value}",
-                        source_ref=limit.source_ref,
-                        details={**common, "per_dose": _fmt(amount, limit.unit_ucum),
-                                 "max_single": _fmt(max_single, limit.unit_ucum)}))
+                    findings.append(
+                        make_finding(
+                            CODE,
+                            "dose_single",
+                            pol.single_dose_severity,
+                            f"Dose: {name} {_fmt(amount, limit.unit_ucum)} per dose in {med.display} exceeds KB "
+                            f"maximum {_fmt(max_single, limit.unit_ucum)}",
+                            [med],
+                            [iid],
+                            rule_ref=f"kb:dose_limit:{iid}:{limit.route.value}:{limit.age_group.value}",
+                            source_ref=limit.source_ref,
+                            details={
+                                **common,
+                                "per_dose": _fmt(amount, limit.unit_ucum),
+                                "max_single": _fmt(max_single, limit.unit_ucum),
+                            },
+                        )
+                    )
             per_day = administrations_per_day(med)
             if per_day is None:
                 if limit.max_daily is not None:
@@ -177,14 +194,24 @@ def evaluate(ctx: CheckContext) -> CheckResult:  # noqa: PLR0912, PLR0915
             if limit.max_daily is not None:
                 max_daily = to_base(Quantity(value=limit.max_daily, unit=limit.unit_ucum))
                 if daily.value > max_daily.value:
-                    findings.append(make_finding(
-                        CODE, "dose_daily", pol.daily_dose_severity,
-                        f"Dose: {name} {_fmt(daily, limit.unit_ucum)}/day in {med.display} exceeds KB "
-                        f"maximum {_fmt(max_daily, limit.unit_ucum)}/day",
-                        [med], [iid], rule_ref=f"kb:dose_limit:{iid}:{limit.route.value}:{limit.age_group.value}",
-                        source_ref=limit.source_ref,
-                        details={**common, "per_day": _fmt(daily, limit.unit_ucum),
-                                 "max_daily": _fmt(max_daily, limit.unit_ucum)}))
+                    findings.append(
+                        make_finding(
+                            CODE,
+                            "dose_daily",
+                            pol.daily_dose_severity,
+                            f"Dose: {name} {_fmt(daily, limit.unit_ucum)}/day in {med.display} exceeds KB "
+                            f"maximum {_fmt(max_daily, limit.unit_ucum)}/day",
+                            [med],
+                            [iid],
+                            rule_ref=f"kb:dose_limit:{iid}:{limit.route.value}:{limit.age_group.value}",
+                            source_ref=limit.source_ref,
+                            details={
+                                **common,
+                                "per_day": _fmt(daily, limit.unit_ucum),
+                                "max_daily": _fmt(max_daily, limit.unit_ucum),
+                            },
+                        )
+                    )
 
     for (iid, route), contribs in sorted(contributions.items()):
         meds = {c.med.entry_id for c in contribs}
@@ -199,17 +226,27 @@ def evaluate(ctx: CheckContext) -> CheckResult:  # noqa: PLR0912, PLR0915
         incomplete = len(known) < len(contribs)
         name = ingredient_name(ctx.kb, iid)
         if total.value > max_daily.value:
-            findings.append(make_finding(
-                CODE, "dose_cumulative", pol.cumulative_daily_severity,
-                f"Cumulative {name} {'≥ ' if incomplete else ''}{_fmt(total, limit.unit_ucum)}/day across "
-                f"{len(meds)} medicines exceeds KB maximum {_fmt(max_daily, limit.unit_ucum)}/day",
-                [c.med for c in contribs], [iid],
-                rule_ref=f"kb:dose_limit:{iid}:{limit.route.value}:{limit.age_group.value}:cumulative",
-                source_ref=limit.source_ref,
-                details={"total_per_day": _fmt(total, limit.unit_ucum), "lower_bound": incomplete,
-                         "max_daily": _fmt(max_daily, limit.unit_ucum),
-                         "contributions": {c.med.entry_id: (_fmt(c.daily, limit.unit_ucum) if c.daily else None)
-                                           for c in contribs}}))
+            findings.append(
+                make_finding(
+                    CODE,
+                    "dose_cumulative",
+                    pol.cumulative_daily_severity,
+                    f"Cumulative {name} {'≥ ' if incomplete else ''}{_fmt(total, limit.unit_ucum)}/day across "
+                    f"{len(meds)} medicines exceeds KB maximum {_fmt(max_daily, limit.unit_ucum)}/day",
+                    [c.med for c in contribs],
+                    [iid],
+                    rule_ref=f"kb:dose_limit:{iid}:{limit.route.value}:{limit.age_group.value}:cumulative",
+                    source_ref=limit.source_ref,
+                    details={
+                        "total_per_day": _fmt(total, limit.unit_ucum),
+                        "lower_bound": incomplete,
+                        "max_daily": _fmt(max_daily, limit.unit_ucum),
+                        "contributions": {
+                            c.med.entry_id: (_fmt(c.daily, limit.unit_ucum) if c.daily else None) for c in contribs
+                        },
+                    },
+                )
+            )
         elif incomplete:
             reasons.append(f"Cumulative daily {name} incomplete: some contributing doses could not be computed")
     return result(CODE, findings, sorted(set(reasons), key=reasons.index))

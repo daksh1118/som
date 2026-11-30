@@ -48,7 +48,7 @@ from services.llm_gateway.gateway import LLMGateway
 from services.llm_gateway.models import ExtractionResult, Language
 from services.llm_gateway.templates import template_explanation
 from services.normalizer.models import NormalisationResult
-from services.rule_engine.policy import load_policy
+from services.rule_engine.policy import load_policy, observation_codes
 from services.rule_engine.prioritise import Tier
 from services.rule_engine.version import ENGINE_VERSION
 
@@ -79,7 +79,7 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
         settings.fhir,
         ttl_s=settings.redis.context_ttl_s,
         hash_key=settings.telemetry.patient_id_hash_key.get_secret_value(),
-        lab_loinc=(*policy.policy.renal.creatinine_loinc, *policy.policy.renal.weight_loinc),
+        lab_loinc=lambda: observation_codes(policy, registry),
     )
     access = FhirCareTeamResolver(fhir) if settings.access.care_relationship == "fhir_careteam" else FacilityResolver()
     state = AppState(

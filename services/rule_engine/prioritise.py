@@ -98,6 +98,8 @@ def _modifiers(policy: CheckPolicy, inp: EngineInput) -> list[tuple[str, frozens
 
 def _tier(policy: CheckPolicy, f: Finding, final: Severity) -> Tier:
     pol = policy.prioritisation
+    if f.check_code.value in pol.info_only_checks:
+        return Tier.INFO  # contextual information, never an interruption (e.g. C14)
     labels = {m.activity for m in f.medicines}
     has_draft = ActivityLabel.DRAFT in labels
     if final is Severity.CONTRAINDICATED and (has_draft or pol.interrupt_existing_contraindicated

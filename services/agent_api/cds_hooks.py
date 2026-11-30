@@ -64,8 +64,10 @@ PREFETCH: dict[str, str] = {
     "medicationStatements": f"MedicationStatement?patient={_P}&_include=MedicationStatement:medication",
     "allergies": f"AllergyIntolerance?patient={_P}",
     "conditions": f"Condition?patient={_P}",
-    "observations": f"Observation?patient={_P}&code=http://loinc.org|2160-0,http://loinc.org|14682-9,"
-    "http://loinc.org|29463-7,http://loinc.org|3141-9&_sort=-date",
+    "observations": f"Observation?patient={_P}&code="
+    + ",".join(f"http://loinc.org|{c}" for c in ("2160-0", "14682-9", "29463-7", "3141-9", "1975-2", "14631-6",
+                                                  "1751-7", "6301-6", "8636-3", "2823-3", "82810-3"))
+    + "&_sort=-date",
 }
 _PREFETCH_TYPES = {
     "medicationRequests": "MedicationRequest",

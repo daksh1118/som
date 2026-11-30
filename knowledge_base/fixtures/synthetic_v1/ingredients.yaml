@@ -16,3 +16,6 @@
 - {id: ing.simvastatin,    snomed_substance_id: SYN-SUB-0015, atc_code: C10AA01, name: simvastatin}
 - {id: ing.chlorphenamine, snomed_substance_id: SYN-SUB-0016, atc_code: R06AB04, name: chlorphenamine, synonyms: [chlorpheniramine]}
 - {id: ing.phenylephrine,  snomed_substance_id: SYN-SUB-0017, atc_code: R01BA03, name: phenylephrine}
+- {id: ing.ondansetron,     snomed_substance_id: SYN-SUB-0018, atc_code: A04AA01, name: ondansetron}
+- {id: ing.domperidone,     snomed_substance_id: SYN-SUB-0019, atc_code: A03FA03, name: domperidone}
+- {id: ing.linezolid,       snomed_substance_id: SYN-SUB-0020, atc_code: J01XX08, name: linezolid}

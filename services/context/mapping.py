@@ -39,6 +39,10 @@ UCUM = "http://unitsofmeasure.org"
 KB_ALLERGY_CLASS_SYSTEM = "https://som.health/fhir/CodeSystem/kb-allergy-class"
 #: SNOMED CT 716186003 |No known allergy (situation)|. TODO(terminology-review).
 NO_KNOWN_ALLERGY = {"716186003"}
+#: LOINC 82810-3 Pregnancy status; SNOMED 77386006 |Pregnant|, 60001007 |Not pregnant|. TODO(terminology-review).
+PREGNANCY_STATUS_LOINC = "82810-3"
+PREGNANT = {"77386006"}
+NOT_PREGNANT = {"60001007"}
 
 
 # ------------------------------------------------------------------ primitives
@@ -206,6 +210,21 @@ def map_observations(resources: list[Resource]) -> tuple[Observation, ...]:
             if c.get("system") == LOINC and c.get("code")
         )
     return tuple(out)
+
+
+def pregnancy_status(resources: list[Resource], as_of: dt.datetime) -> bool | None:
+    """Latest coded pregnancy-status Observation → True / False, or None if absent/uncoded."""
+    latest: tuple[dt.datetime, bool] | None = None
+    for r in resources:
+        if first_code(r.get("code"), LOINC) != PREGNANCY_STATUS_LOINC or r.get("status") not in ("final", "amended"):
+            continue
+        when = parse_datetime(r.get("effectiveDateTime")) or parse_datetime(r.get("issued"))
+        code = first_code(r.get("valueCodeableConcept"), SNOMED)
+        if when is None or when > as_of or code not in PREGNANT | NOT_PREGNANT:
+            continue
+        if latest is None or when > latest[0]:
+            latest = (when, code in PREGNANT)
+    return latest[1] if latest else None
 
 
 def map_conditions(resources: list[Resource]) -> tuple[Condition, ...]:

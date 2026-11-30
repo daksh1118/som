@@ -1,0 +1,63 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Synthetic lab–drug rules: potassium (2823-3) > 5.5 mmol/L with lisinopril or
+# spironolactone (30 d); INR (6301-6) > 4 with warfarin (30 d); no INR within 42 d on warfarin; glimepiride with eGFR < 30.
+suite: C11
+kb_source: "SOM synthetic fixture"
+cases:
+  - {id: C11-001, title: "ACE inhibitor with potassium 5.9", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive],
+     patient: {labs: [{code: "2823-3", value: 5.9, unit: mmol/L, days_ago: 3}]}, meds: [{id: m1, text: Synpril 10, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: lab_threshold, ingredients: [ing.lisinopril], meds: [m1], severity: major}]}}
+  - {id: C11-002, title: "Potassium 5.0 — within limit", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [negative],
+     patient: {labs: [{code: "2823-3", value: 5.0, unit: mmol/L, days_ago: 3}]}, meds: [{id: m1, text: Synpril 10}], expect: {status: performed}}
+  - {id: C11-003, title: "No potassium result — PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [missing-data],
+     meds: [{id: m1, text: Synpril 10}], expect: {status: partial, reasons_contain: ["crit.syn.lab.0001"]}}
+  - {id: C11-004, title: "ACE inhibitor and spironolactone with potassium 6.0 — one finding for the rule", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive, multiple],
+     patient: {labs: [{code: "2823-3", value: 6.0, unit: mmol/L, days_ago: 1}]},
+     meds: [{id: m1, text: Synpril 10, label: confirmed_active}, {id: m2, text: Synlactone 25}],
+     expect: {status: performed, findings: [{kind: lab_threshold, ingredients: [ing.lisinopril, ing.spironolactone], meds: [m1, m2], severity: major}]}}
+  - {id: C11-005, title: "Warfarin with INR 4.5", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive],
+     patient: {labs: [{code: "6301-6", value: 4.5, unit: "1", days_ago: 2}]}, meds: [{id: m1, text: Synfarin 5, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: lab_threshold, ingredients: [ing.warfarin], meds: [m1], severity: major}]}}
+  - {id: C11-006, title: "Warfarin with INR 2.5", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [negative],
+     patient: {labs: [{code: "6301-6", value: 2.5, unit: "1", days_ago: 2}]}, meds: [{id: m1, text: Synfarin 5}], expect: {status: performed}}
+  - {id: C11-007, title: "Warfarin without any INR — monitoring missing", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive, missing-data],
+     meds: [{id: m1, text: Synfarin 5, label: confirmed_active}],
+     expect: {status: partial, reasons_contain: ["crit.syn.lab.0002"],
+              findings: [{kind: lab_monitoring_missing, ingredients: [ing.warfarin], meds: [m1], severity: moderate}]}}
+  - {id: C11-008, title: "INR 35 days old — threshold rule unevaluable, monitoring rule satisfied", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [missing-data, stale],
+     patient: {labs: [{code: "6301-6", value: 2.5, unit: "1", days_ago: 35}]}, meds: [{id: m1, text: Synfarin 5}],
+     expect: {status: partial, reasons_contain: ["crit.syn.lab.0002"]}}
+  - {id: C11-009, title: "INR 50 days old — monitoring overdue", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive, stale],
+     patient: {labs: [{code: "6301-6", value: 2.5, unit: "1", days_ago: 50}]}, meds: [{id: m1, text: Synfarin 5}],
+     expect: {status: partial, reasons_contain: ["crit.syn.lab.0002"],
+              findings: [{kind: lab_monitoring_missing, ingredients: [ing.warfarin], meds: [m1], severity: moderate}]}}
+  - {id: C11-010, title: "Glimepiride (in FDC) with eGFR 28.3", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive, fdc, elderly],
+     patient: {age: 70, sex: male, labs: [{code: "2160-0", value: 2.4, unit: mg/dL, days_ago: 3}]}, meds: [{id: m1, text: Synmet-G1}],
+     expect: {status: performed, findings: [{kind: lab_drug_egfr, ingredients: [ing.glimepiride], meds: [m1], severity: major}]}}
+  - {id: C11-011, title: "Glimepiride without creatinine", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [missing-data],
+     patient: {age: 70, sex: male}, meds: [{id: m1, text: Synmet-G1}], expect: {status: partial, reasons_contain: ["eGFR not available"]}}
+  - {id: C11-012, title: "Labs unavailable — NOT_PERFORMED", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [degradation],
+     patient: {labs_available: false}, meds: [{id: m1, text: Synpril 10}],
+     expect: {status: not_performed, reasons_contain: ["Laboratory results unavailable"]}}
+  - {id: C11-013, title: "No lab-monitored medicine", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [negative],
+     meds: [{id: m1, text: Synthamol 500}], expect: {status: performed}}
+  - {id: C11-014, title: "Historical ACE inhibitor with high potassium", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [negative, reconciliation],
+     patient: {labs: [{code: "2823-3", value: 6.0, unit: mmol/L, days_ago: 1}]}, meds: [{id: m1, text: Synpril 10, label: historical}],
+     expect: {status: performed}}
+  - {id: C11-015, title: "Potassium exactly 5.5 is not above", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [negative, boundary],
+     patient: {labs: [{code: "2823-3", value: 5.5, unit: mmol/L, days_ago: 1}]}, meds: [{id: m1, text: Synpril 10}], expect: {status: performed}}
+  - {id: C11-016, title: "Potassium in mEq/L is not converted to mmol/L — unusable, PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [missing-data, units],
+     patient: {labs: [{code: "2823-3", value: 6.0, unit: meq/L, days_ago: 1}]}, meds: [{id: m1, text: Synpril 10}],
+     expect: {status: partial, reasons_contain: ["stale or unusable"]}}
+  - {id: C11-017, title: "INR with {INR} annotation unit", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive, units],
+     patient: {labs: [{code: "6301-6", value: 4.2, unit: "{INR}", days_ago: 1}]}, meds: [{id: m1, text: Synfarin 5}],
+     expect: {status: performed, findings: [{kind: lab_threshold, ingredients: [ing.warfarin], meds: [m1], severity: major}]}}
+  - {id: C11-018, title: "Warfarin and lisinopril — only potassium rule fires", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive, multiple],
+     patient: {labs: [{code: "2823-3", value: 5.8, unit: mmol/L, days_ago: 1}, {code: "6301-6", value: 2.0, unit: "1", days_ago: 1}]},
+     meds: [{id: m1, text: Synfarin 5, label: confirmed_active}, {id: m2, text: Synpril 10}],
+     expect: {status: performed, findings: [{kind: lab_threshold, ingredients: [ing.lisinopril], meds: [m2], severity: major}]}}
+  - {id: C11-019, title: "Spironolactone alone with potassium 5.6", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [positive],
+     patient: {labs: [{code: "2823-3", value: 5.6, unit: mmol/L, days_ago: 1}]}, meds: [{id: m1, text: Synlactone 25}],
+     expect: {status: performed, findings: [{kind: lab_threshold, ingredients: [ing.spironolactone], meds: [m1], severity: major}]}}
+  - {id: C11-020, title: "Glimepiride with normal eGFR", author: claude-code, reviewer: TODO(clinical-review), check: C11, tags: [negative],
+     patient: {age: 55, sex: male, labs: [{code: "2160-0", value: 1.0, unit: mg/dL, days_ago: 3}]}, meds: [{id: m1, text: Synmet-G1}],
+     expect: {status: performed}}

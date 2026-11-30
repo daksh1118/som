@@ -107,8 +107,9 @@ def make_finding(
     ings = tuple(sorted(set(ingredient_ids)))
     # Unit/record separators cannot occur in ids, so the joined form is unambiguous (and far
     # cheaper than canonical JSON on the hot path).
-    fid = sha256_hex("\x1e".join((code.value, kind, rule_ref, "\x1f".join(m.entry_id for m in med_list),
-                                    "\x1f".join(ings))))
+    fid = sha256_hex(
+        "\x1e".join((code.value, kind, rule_ref, "\x1f".join(m.entry_id for m in med_list), "\x1f".join(ings)))
+    )
     text = summary(text)
     if len(text) > SUMMARY_MAX:  # pragma: no cover - summary() guarantees this; kept as an explicit invariant
         raise ValueError("finding summary exceeds card limit")
@@ -132,8 +133,14 @@ def make_finding(
     )
 
 
-def result(code: CheckCode, findings: Iterable[Finding], reasons: Iterable[str] = (), *,
-           not_performed: bool = False, notes: Iterable[str] = ()) -> CheckResult:
+def result(
+    code: CheckCode,
+    findings: Iterable[Finding],
+    reasons: Iterable[str] = (),
+    *,
+    not_performed: bool = False,
+    notes: Iterable[str] = (),
+) -> CheckResult:
     """Assemble a result. Status is PARTIAL when reasons exist, unless ``not_performed``."""
     rs = tuple(reasons)
     fs = tuple(sorted({f.id: f for f in findings}.values(), key=lambda f: (f.severity.rank, f.id)))

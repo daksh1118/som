@@ -71,6 +71,7 @@ _SIMPLE: Final[dict[str, tuple[Dimension, Fraction, str]]] = {
     "1": (Dimension.COUNT, Fraction(1), "1"),
     "%": (Dimension.PERCENT, Fraction(1), "%"),
     # UCUM definitions: mo = 1/12 a, a = 365.25 d (Julian year).
+    "ms": (Dimension.TIME, Fraction(1, 86_400_000), "d"),
     "s": (Dimension.TIME, Fraction(1, 86400), "d"),
     "min": (Dimension.TIME, Fraction(1, 1440), "d"),
     "h": (Dimension.TIME, Fraction(1, 24), "d"),

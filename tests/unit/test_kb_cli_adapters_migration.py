@@ -110,12 +110,10 @@ def test_migration_renders_offline_with_immutability_triggers() -> None:
     assert "CREATE TRIGGER release_guard" in sql
 
 
-def test_migration_ddl_matches_models() -> None:
-    """The frozen DDL in 0001 must equal what the current models would generate."""
+def test_migration_0001_creates_every_kb_table() -> None:
+    """0001 creates every kb table (later revisions only ALTER, e.g. 0004 widens criteria sets).
+    The live-DB drift test (tests/integration/test_migrations.py) is the authoritative check."""
     import importlib.util  # noqa: PLC0415
-
-    from sqlalchemy.dialects import postgresql  # noqa: PLC0415
-    from sqlalchemy.schema import CreateIndex, CreateTable  # noqa: PLC0415
 
     from knowledge_base.models import KBBase  # noqa: PLC0415
 
@@ -124,13 +122,5 @@ def test_migration_ddl_matches_models() -> None:
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-
-    def norm(s: str) -> str:
-        return " ".join(s.split())
-
-    d = postgresql.dialect()  # type: ignore[no-untyped-call]
-    expected: list[str] = []
-    for t in KBBase.metadata.sorted_tables:
-        expected.append(norm(str(CreateTable(t).compile(dialect=d))))
-        expected.extend(norm(str(CreateIndex(ix).compile(dialect=d))) for ix in t.indexes)
-    assert sorted(norm(s) for s in module.DDL) == sorted(expected)  # index order within a table is a set
+    created = {stmt.split("CREATE TABLE kb.")[1].split()[0] for stmt in module.DDL if "CREATE TABLE kb." in stmt}
+    assert created == {t.name for t in KBBase.metadata.sorted_tables}

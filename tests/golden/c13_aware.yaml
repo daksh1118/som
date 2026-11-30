@@ -1,0 +1,64 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Synthetic AWaRe: amoxicillin access, cefalexin access, clarithromycin watch (minor),
+# linezolid reserve (moderate). Draft antibiotics need a linked indication (minor finding otherwise).
+suite: C13
+kb_source: "SOM synthetic fixture"
+cases:
+  - {id: C13-001, title: "Watch antibiotic with indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive],
+     meds: [{id: m1, text: Synclar 500, indications: [J18.9]}],
+     expect: {status: performed, findings: [{kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m1], severity: minor}]}}
+  - {id: C13-002, title: "Watch antibiotic without indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive],
+     meds: [{id: m1, text: Synclar 500}],
+     expect: {status: performed, findings: [{kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m1], severity: minor},
+                                            {kind: antibiotic_no_indication, ingredients: [ing.clarithromycin], meds: [m1], severity: minor}]}}
+  - {id: C13-003, title: "Access antibiotic with indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [negative],
+     meds: [{id: m1, text: Synamox 500, indications: [J02.9]}], expect: {status: performed}}
+  - {id: C13-004, title: "Access antibiotic without indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive],
+     meds: [{id: m1, text: Synamox 500}],
+     expect: {status: performed, findings: [{kind: antibiotic_no_indication, ingredients: [ing.amoxicillin], meds: [m1], severity: minor}]}}
+  - {id: C13-005, title: "Reserve antibiotic with indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive],
+     meds: [{id: m1, text: Synlinez 600, indications: [A41.9]}],
+     expect: {status: performed, findings: [{kind: aware_reserve, ingredients: [ing.linezolid], meds: [m1], severity: moderate}]}}
+  - {id: C13-006, title: "Active (not draft) Watch antibiotic — no indication check", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive, reconciliation],
+     meds: [{id: m1, text: Synclar 500, label: confirmed_active}],
+     expect: {status: performed, findings: [{kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m1], severity: minor}]}}
+  - {id: C13-007, title: "No antibiotic", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [negative],
+     meds: [{id: m1, text: Synthamol 500}], expect: {status: performed}}
+  - {id: C13-008, title: "Historical Watch antibiotic", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [negative, reconciliation],
+     meds: [{id: m1, text: Synclar 500, label: historical}], expect: {status: performed}}
+  - {id: C13-009, title: "Access cephalosporin with indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [negative],
+     meds: [{id: m1, text: Syncefalex 500, indications: [L03.9]}], expect: {status: performed}}
+  - {id: C13-010, title: "Generic clarithromycin order with indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive, generic],
+     meds: [{id: m1, text: Clarithromycin 500 mg, indications: [J18.9]}],
+     expect: {status: performed, findings: [{kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m1], severity: minor}]}}
+  - {id: C13-011, title: "Unmapped medicine — PARTIAL", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [missing-data],
+     meds: [{id: m1, text: Qwertyx Forte}, {id: m2, text: Synamox 500, indications: [J02.9]}],
+     expect: {status: partial, reasons_contain: ["m1"]}}
+  - {id: C13-012, title: "Reserve antibiotic without indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive],
+     meds: [{id: m1, text: Synlinez 600}],
+     expect: {status: performed, findings: [{kind: aware_reserve, ingredients: [ing.linezolid], meds: [m1], severity: moderate},
+                                            {kind: antibiotic_no_indication, ingredients: [ing.linezolid], meds: [m1], severity: minor}]}}
+  - {id: C13-013, title: "Likely-active Reserve antibiotic", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive, reconciliation],
+     meds: [{id: m1, text: Synlinez 600, label: likely_active}],
+     expect: {status: performed, findings: [{kind: aware_reserve, ingredients: [ing.linezolid], meds: [m1], severity: moderate}]}}
+  - {id: C13-014, title: "Watch and Access together, both with indications", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive, multiple],
+     meds: [{id: m1, text: Synclar 500, indications: [J18.9]}, {id: m2, text: Synamox 500, indications: [J18.9]}],
+     expect: {status: performed, findings: [{kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m1], severity: minor}]}}
+  - {id: C13-015, title: "Access cephalosporin without indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive],
+     meds: [{id: m1, text: Syncefalex 500}],
+     expect: {status: performed, findings: [{kind: antibiotic_no_indication, ingredients: [ing.cefalexin], meds: [m1], severity: minor}]}}
+  - {id: C13-016, title: "History unavailable — drafts still assessed", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [degradation],
+     patient: {history_available: false}, meds: [{id: m1, text: Synclar 500, indications: [J18.9]}],
+     expect: {status: partial, reasons_contain: ["Patient history unavailable"],
+              findings: [{kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m1], severity: minor}]}}
+  - {id: C13-017, title: "Renewal of an active Watch antibiotic", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive, renewal],
+     meds: [{id: m1, text: Synclar 500, label: confirmed_active}, {id: m2, text: Synclar 500, replaces: m1, indications: [J18.9]}],
+     expect: {status: performed, findings: [{kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m2], severity: minor}]}}
+  - {id: C13-018, title: "Antibiotic coded by SNOMED substance", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive, coded],
+     meds: [{id: m1, code: SYN-SUB-0010, indications: [J18.9]}],
+     expect: {status: performed, findings: [{kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m1], severity: minor}]}}
+  - {id: C13-019, title: "Reserve and Watch drafts with indications", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [positive, multiple],
+     meds: [{id: m1, text: Synlinez 600, indications: [A41.9]}, {id: m2, text: Synclar 500, indications: [J18.9]}],
+     expect: {status: performed, findings: [{kind: aware_reserve, ingredients: [ing.linezolid], meds: [m1], severity: moderate},
+                                            {kind: aware_watch, ingredients: [ing.clarithromycin], meds: [m2], severity: minor}]}}
+  - {id: C13-020, title: "Older adult, Access antibiotic with indication", author: claude-code, reviewer: TODO(clinical-review), check: C13, tags: [negative, elderly],
+     patient: {age: 80, sex: male}, meds: [{id: m1, text: Synamox 500, indications: [J18.9]}], expect: {status: performed}}

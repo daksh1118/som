@@ -16,3 +16,6 @@
 - {id: prd.synlactone-25,  snomed_product_id: SYN-PRD-0015, brand_name: Synlactone 25,  manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
 - {id: prd.synvastin-20,   snomed_product_id: SYN-PRD-0016, brand_name: Synvastin 20,   manufacturer: Synthetic Pharma Ltd, dose_form: tablet,  route: oral, is_fdc: false}
 - {id: prd.synthamol-susp, snomed_product_id: SYN-PRD-0017, brand_name: Synthamol Suspension, manufacturer: Synthetic Pharma Ltd, dose_form: oral suspension, route: oral, is_fdc: false}
+- {id: prd.synondan-4,     snomed_product_id: SYN-PRD-0018, brand_name: Synondan 4,     manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.syndomp-10,     snomed_product_id: SYN-PRD-0019, brand_name: Syndomp 10,     manufacturer: Synthetic Pharma Ltd, dose_form: tablet,  route: oral, is_fdc: false}
+- {id: prd.synlinez-600,   snomed_product_id: SYN-PRD-0020, brand_name: Synlinez 600,   manufacturer: Fictiva Labs,         dose_form: tablet,  route: oral, is_fdc: false}

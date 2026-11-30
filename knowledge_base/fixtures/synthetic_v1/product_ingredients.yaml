@@ -19,3 +19,6 @@
 - {product_id: prd.synlactone-25,  ingredient_id: ing.spironolactone, strength_value: 25,  strength_unit_ucum: mg}
 - {product_id: prd.synvastin-20,   ingredient_id: ing.simvastatin,    strength_value: 20,  strength_unit_ucum: mg}
 - {product_id: prd.synthamol-susp, ingredient_id: ing.paracetamol,    strength_value: 250, strength_unit_ucum: mg/5.mL}
+- {product_id: prd.synondan-4,     ingredient_id: ing.ondansetron,    strength_value: 4,   strength_unit_ucum: mg}
+- {product_id: prd.syndomp-10,     ingredient_id: ing.domperidone,    strength_value: 10,  strength_unit_ucum: mg}
+- {product_id: prd.synlinez-600,   ingredient_id: ing.linezolid,      strength_value: 600, strength_unit_ucum: mg}

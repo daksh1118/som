@@ -123,6 +123,7 @@ def integrity_problems(manifest: ReleaseManifest, content: KBContent) -> list[st
     )
 
     p.extend(_renal_overlaps(content))
+    p.extend(_criteria_problems(content, ing_ids))
 
     if manifest.synthetic:
         for table in CONTENT_TABLES:
@@ -176,3 +177,19 @@ def verify_bundle(bundle: KBBundle) -> None:
     problems = integrity_problems(bundle.manifest, bundle.content)
     if problems:
         raise KBIntegrityError("KB release failed integrity checks", problems)
+
+
+def _criteria_problems(content: KBContent, ing_ids: set[str]) -> list[str]:
+    """Each criteria rule's logic must validate for its set and reference known ingredients."""
+    from knowledge_base.criteria import parse_logic, referenced_ingredients  # noqa: PLC0415 (cycle-free lazy import)
+
+    out: list[str] = []
+    for rule in content.criteria_rules:
+        try:
+            logic = parse_logic(rule.criteria_set, rule.logic_json)
+        except ValueError as exc:  # pydantic ValidationError is a ValueError
+            out.append(f"criteria_rules: {rule.id} has invalid logic ({str(exc).splitlines()[0]})")
+            continue
+        out.extend(f"criteria_rules: {rule.id} references unknown ingredient {i}"
+                   for i in referenced_ingredients(logic) if i not in ing_ids)
+    return out

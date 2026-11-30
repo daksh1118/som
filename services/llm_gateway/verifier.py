@@ -219,7 +219,8 @@ class ExplanationVerifier:
         problems.extend(f"number not in input: {n}" for n in sorted(_numbers(text) - _numbers(source_text)))
         if _URL.search(text):
             problems.append("URL/DOI not allowed")
-        problems.extend(f"source not in input: {s}" for s in _SOURCE_LIKE.findall(text) if s != finding.source_ref)
+        allowed_sources = set(_SOURCE_LIKE.findall(finding.source_ref)) | {finding.source_ref}
+        problems.extend(f"source not in input: {s}" for s in _SOURCE_LIKE.findall(text) if s not in allowed_sources)
         return sorted(set(problems))
 
     def _brand_allowed(self, brand: str, finding: Finding) -> bool:

@@ -64,7 +64,8 @@ def test_rule_indexes(kb: InMemoryKB) -> None:
     assert len(kb.renal_rules_by_ingredient["ing.metformin"]) == 2
     assert len(kb.hepatic_rules_by_ingredient["ing.paracetamol"]) == 2
     assert kb.drug_disease_by_ingredient["ing.ibuprofen"][0].condition_code == "K25"
-    assert {r.id for r in kb.criteria_by_set[CriteriaSet.AWARE]} == {"crit.syn.aware.0001", "crit.syn.aware.0002"}
+    assert {r.id for r in kb.criteria_by_set[CriteriaSet.AWARE]} == {
+        "crit.syn.aware.0001", "crit.syn.aware.0002", "crit.syn.aware.0003", "crit.syn.aware.0004"}
 
 
 def test_has_ingredient(kb: InMemoryKB) -> None:

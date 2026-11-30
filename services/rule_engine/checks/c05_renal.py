@@ -75,8 +75,9 @@ def current_egfr(inp: EngineInput, policy: CheckPolicy) -> Decimal | None:
     p = inp.patient
     if not p.labs_available or p.age_years is None or p.age_years < policy.age_bands.adult_from.value:
         return None
-    creat, _ = _latest_obs(inp, policy, policy.renal.creatinine_loinc, threshold_days(policy.renal.creatinine_max_age),
-                           kind="creatinine")
+    creat, _ = _latest_obs(
+        inp, policy, policy.renal.creatinine_loinc, threshold_days(policy.renal.creatinine_max_age), kind="creatinine"
+    )
     if creat is None:
         return None
     try:
@@ -114,8 +115,9 @@ def evaluate(ctx: CheckContext) -> CheckResult:  # noqa: PLR0912
     reasons = list(scope.reasons)
     patient = ctx.inp.patient
     if not patient.labs_available:
-        return result(CODE, [], [*reasons, "Laboratory results unavailable: renal function not assessed."],
-                      not_performed=True)
+        return result(
+            CODE, [], [*reasons, "Laboratory results unavailable: renal function not assessed."], not_performed=True
+        )
     metrics: dict[RenalMetric, Decimal] = {}
     creat, r = _latest(ctx, pol.creatinine_loinc, threshold_days(pol.creatinine_max_age), kind="creatinine")
     reasons += r
@@ -152,21 +154,34 @@ def evaluate(ctx: CheckContext) -> CheckResult:  # noqa: PLR0912
         if not _in_range(rule, value):
             continue
         bounds = ("" if rule.min is None else f"≥{rule.min.normalize():f}") + (
-            "" if rule.max is None else ("–" if rule.min is not None else "<") + f"{rule.max.normalize():f}")
-        findings.append(make_finding(
-            CODE, f"renal_{rule.action.value}", pol.action_severity[rule.action],
-            f"Renal: {ingredient_name(ctx.kb, iid)} ({med.display}) with {rule.metric.value.upper()} "
-            f"{value} — KB advises {rule.action.value} at {bounds}",
-            [med], [iid], rule_ref=f"kb:renal_rule:{iid}:{rule.metric.value}:{rule.min}:{rule.max}",
-            source_ref=rule.source_ref,
-            details={"metric": rule.metric.value, "value": str(value), "unit": UNITS[rule.metric],
-                     "formula": FORMULA[rule.metric], "action": rule.action.value, "note": rule.note,
-                     "rule_min": None if rule.min is None else str(rule.min),
-                     "rule_max": None if rule.max is None else str(rule.max),
-                     "creatinine_mg_dl": str(creat.value.quantize(Decimal("0.01"))) if creat else None,
-                     "creatinine_date": creat.effective.isoformat() if creat else None,
-                     "weight_kg": str(weight.value) if weight and rule.metric is RenalMetric.CRCL else None},
-        ))
+            "" if rule.max is None else ("–" if rule.min is not None else "<") + f"{rule.max.normalize():f}"
+        )
+        findings.append(
+            make_finding(
+                CODE,
+                f"renal_{rule.action.value}",
+                pol.action_severity[rule.action],
+                f"Renal: {ingredient_name(ctx.kb, iid)} ({med.display}) with {rule.metric.value.upper()} "
+                f"{value} — KB advises {rule.action.value} at {bounds}",
+                [med],
+                [iid],
+                rule_ref=f"kb:renal_rule:{iid}:{rule.metric.value}:{rule.min}:{rule.max}",
+                source_ref=rule.source_ref,
+                details={
+                    "metric": rule.metric.value,
+                    "value": str(value),
+                    "unit": UNITS[rule.metric],
+                    "formula": FORMULA[rule.metric],
+                    "action": rule.action.value,
+                    "note": rule.note,
+                    "rule_min": None if rule.min is None else str(rule.min),
+                    "rule_max": None if rule.max is None else str(rule.max),
+                    "creatinine_mg_dl": str(creat.value.quantize(Decimal("0.01"))) if creat else None,
+                    "creatinine_date": creat.effective.isoformat() if creat else None,
+                    "weight_kg": str(weight.value) if weight and rule.metric is RenalMetric.CRCL else None,
+                },
+            )
+        )
     if skipped == len(targets):
         return result(CODE, [], reasons or ["Renal function could not be estimated."], not_performed=True)
     if skipped:

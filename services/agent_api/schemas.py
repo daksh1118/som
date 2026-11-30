@@ -36,6 +36,8 @@ class DraftOrder(_M):
     route: Annotated[str, StringConstraints(max_length=64)] | None = None
     #: FHIR reference of the active record this order renews (not counted as a duplicate).
     replaces: Annotated[str, StringConstraints(max_length=256)] | None = None
+    #: Indication codes (ICD-10 / SNOMED) linked to the order (C13 antimicrobial stewardship).
+    indication_codes: tuple[Annotated[str, StringConstraints(max_length=64)], ...] = Field(default=(), max_length=10)
 
 
 class CheckOptions(_M):

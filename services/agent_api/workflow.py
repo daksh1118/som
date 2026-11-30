@@ -136,6 +136,7 @@ def draft_entry(order: DraftOrder, res: NormalisationResult, kb: InMemoryKB) -> 
             max_administrations_per_day=order.max_administrations_per_day,
         ),
         replaces=order.replaces,
+        indication_codes=order.indication_codes,
     )
 
 

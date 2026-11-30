@@ -75,16 +75,26 @@ def with_policy(**changes: Any) -> LoadedPolicy:
 def test_every_catalogue_check_reported_in_order(kb: InMemoryKB, norm: Normaliser) -> None:
     res = run(kb, [med(norm, "m1", "Synthamol 500")])
     assert [c.code for c in res.checks] == list(CheckCode)
-    c04 = res.check(CheckCode.C04)
-    assert c04.status is CheckStatus.NOT_PERFORMED
-    assert f"Not implemented in rule engine {ENGINE_VERSION}" in c04.reasons[0]
+    assert not any("Not implemented" in r for c in res.checks for r in c.reasons)  # all 14 implemented (0.4.0)
+    assert res.engine_version == ENGINE_VERSION
 
 
-def test_never_claims_no_problems_while_checks_unimplemented(kb: InMemoryKB, norm: Normaliser) -> None:
-    res = run(kb, [med(norm, "m1", "Synthamol 500")], allergy_history="no_known")
+def test_never_claims_no_problems_when_any_check_incomplete(kb: InMemoryKB, norm: Normaliser) -> None:
+    res = run(kb, [med(norm, "m1", "Synthamol 500")], allergy_history="no_known")  # age unknown → C08 not performed
     assert res.findings == ()
+    assert res.check(CheckCode.C08).status is CheckStatus.NOT_PERFORMED
     assert not res.complete
     assert not res.may_state_no_problems
+
+
+def test_may_state_no_problems_only_with_complete_data(kb: InMemoryKB, norm: Normaliser) -> None:
+    """Acceptance criterion 2, positive side: with every input available and nothing wrong, all 14
+    checks are PERFORMED and the engine may say "no problems found"."""
+    res = run(kb, [med(norm, "m1", "Synthamol 500", dose="1 {tablet}", timing="3/d")], allergy_history="no_known",
+              age_years=D(45), sex=Sex.FEMALE, pregnant=False, lactating=False,
+              observations=(obs("2160-0", "0.8", "mg/dL"),))
+    assert [c.code for c in res.checks if c.status is not CheckStatus.PERFORMED] == []
+    assert res.complete and res.findings == () and res.may_state_no_problems
 
 
 def test_complete_only_when_all_performed(kb: InMemoryKB, norm: Normaliser, monkeypatch: pytest.MonkeyPatch) -> None:
