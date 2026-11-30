@@ -1,0 +1,18 @@
+# Keep build contexts small and free of local state, secrets and licensed data.
+.git
+.venv
+**/__pycache__
+.mypy_cache
+.pytest_cache
+.ruff_cache
+.hypothesis
+.coverage
+coverage.json
+reports
+web/node_modules
+web/dist
+web/coverage
+**/.env
+**/.env.*
+!web/.env.demo
+knowledge_base/licensed

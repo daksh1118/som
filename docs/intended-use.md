@@ -23,4 +23,4 @@ service itself is unavailable.
 ## Regulatory status
 
 TODO(regulatory-review): map this intended use to the CDSCO Medical Device Software risk
-classes (A–D). Phase 8 delivers `docs/regulatory-note.md`.
+classes (A–D). Engineering analysis: `docs/regulatory/cdsco-classification.md`.

@@ -20,7 +20,7 @@ from knowledge_base.criteria import (
 from knowledge_base.domain import CriteriaSet
 from services.rule_engine.checks.base import CheckContext, ingredient_name, make_finding, med_scope, result
 from services.rule_engine.checks.c05_renal import current_egfr
-from services.rule_engine.checks.helpers import active_conditions, criteria, matching_conditions
+from services.rule_engine.checks.helpers import active_conditions, criteria, hierarchy_reasons, matching_conditions
 from services.rule_engine.inputs import MedicationEntry
 from services.rule_engine.results import CheckCode, CheckResult, Finding
 
@@ -40,6 +40,7 @@ def evaluate(ctx: CheckContext) -> CheckResult:  # noqa: PLR0912
     reasons = list(scope.reasons)
     patient = ctx.inp.patient
     conds = active_conditions(ctx.inp, ctx.policy) if patient.conditions_available else []
+    reasons.extend(hierarchy_reasons(conds))
     egfr = current_egfr(ctx.inp, ctx.policy)
     by_ing: defaultdict[str, list[MedicationEntry]] = defaultdict(list)
     for m in scope.meds:

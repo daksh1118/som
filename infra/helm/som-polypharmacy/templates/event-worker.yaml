@@ -1,0 +1,92 @@
+{{- if .Values.eventWorker.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "som.fullname" . }}-worker
+  labels: {{- include "som.labels" . | nindent 4 }}
+    app.kubernetes.io/component: event-worker
+spec:
+  {{- if not .Values.eventWorker.hpa.enabled }}
+  replicas: {{ .Values.eventWorker.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels: {{- include "som.selector" . | nindent 6 }}
+      app.kubernetes.io/component: event-worker
+  template:
+    metadata:
+      labels: {{- include "som.selector" . | nindent 8 }}
+        app.kubernetes.io/component: event-worker
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/config.yaml") . | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "som.fullname" . }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "som.podSecurityContext" . | nindent 8 }}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: event-worker
+          image: {{ include "som.backendImage" (dict "root" . "tag" "") }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["python", "-m", "services.event_worker"]
+          securityContext: {{- include "som.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - { name: ops, containerPort: 9100 }
+          envFrom: {{- include "som.envFrom" . | nindent 12 }}
+          env:
+            - { name: SOM_OPS_PORT, value: "9100" }
+            {{- range $k, $v := .Values.eventWorker.config }}
+            - { name: {{ $k }}, value: {{ $v | quote }} }
+            {{- end }}
+          livenessProbe:
+            httpGet: { path: /health/live, port: ops }
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: { path: /health/ready, port: ops }   # KB loaded
+            periodSeconds: 10
+          resources: {{- toYaml .Values.eventWorker.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 64Mi }
+---
+{{- if .Values.eventWorker.hpa.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "som.fullname" . }}-worker
+  labels: {{- include "som.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ include "som.fullname" . }}-worker }
+  minReplicas: {{ .Values.eventWorker.hpa.minReplicas }}
+  maxReplicas: {{ .Values.eventWorker.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ .Values.eventWorker.hpa.targetCPU }} } }
+---
+{{- end }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "som.fullname" . }}-worker
+  labels: {{- include "som.labels" . | nindent 4 }}
+spec:
+  minAvailable: {{ .Values.eventWorker.pdb.minAvailable }}
+  selector:
+    matchLabels: {{- include "som.selector" . | nindent 6 }}
+      app.kubernetes.io/component: event-worker
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "som.fullname" . }}-worker-ops
+  labels: {{- include "som.labels" . | nindent 4 }}
+    app.kubernetes.io/component: event-worker
+    som.health/metrics: "true"
+spec:
+  selector: {{- include "som.selector" . | nindent 4 }}
+    app.kubernetes.io/component: event-worker
+  ports:
+    - { name: ops, port: 9100, targetPort: ops }
+{{- end }}

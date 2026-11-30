@@ -1,0 +1,7 @@
+# terraform init -backend-config=environments/production.backend.hcl
+bucket         = "TODO(decision)-som-terraform-state-ap-south-1"
+key            = "som-polypharmacy/production.tfstate"
+region         = "ap-south-1"
+encrypt        = true
+kms_key_id     = "TODO(decision): alias/som-terraform-state"
+dynamodb_table = "som-terraform-locks"

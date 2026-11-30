@@ -1,0 +1,54 @@
+# OpenTelemetry Collector (gateway) for SOM traces → Grafana Tempo.
+#
+# The services already emit PHI-free spans (services/common/tracing.py: identifiers pseudonymised,
+# free text refused, exception messages never recorded). This pipeline is defence in depth: it
+# deletes attribute keys that could carry identifiers or payloads if an instrumentation library
+# added them, and it keeps traces inside the cluster (Indian region).
+receivers:
+  otlp:
+    protocols:
+      http: { endpoint: 0.0.0.0:4318 }
+      grpc: { endpoint: 0.0.0.0:4317 }
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  attributes/scrub:
+    actions:
+      - { key: http.url, action: delete }
+      - { key: url.full, action: delete }
+      - { key: url.query, action: delete }
+      - { key: http.target, action: delete }
+      - { key: db.statement, action: delete }
+      - { key: db.query.text, action: delete }
+      - { key: http.request.body, action: delete }
+      - { key: http.response.body, action: delete }
+      - { key: enduser.id, action: delete }
+      - { key: exception.message, action: delete }
+      - { key: exception.stacktrace, action: delete }
+  # Tail sampling: keep every error and every slow check; sample the rest.
+  tail_sampling:
+    decision_wait: 10s
+    policies:
+      - { name: errors, type: status_code, status_code: { status_codes: [ERROR] } }
+      - { name: slow, type: latency, latency: { threshold_ms: 300 } }
+      - { name: baseline, type: probabilistic, probabilistic: { sampling_percentage: 10 } }
+  batch: { timeout: 5s, send_batch_size: 1024 }
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo.observability:4317
+    tls: { insecure: false, ca_file: /etc/otel/tls/ca.crt }
+
+extensions:
+  health_check: { endpoint: 0.0.0.0:13133 }
+
+service:
+  extensions: [health_check]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/scrub, tail_sampling, batch]
+      exporters: [otlp/tempo]

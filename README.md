@@ -19,7 +19,7 @@
 | 5 | LLM gateway | **done** |
 | 6 | C04, C06, C08–C14 | **done** |
 | 7 | React SMART app | **done** |
-| 8 | K8s/Helm/Terraform, observability, load + chaos, compliance docs | pending |
+| 8 | K8s/Helm/Terraform, observability, load + chaos, compliance docs | **done** (load target not yet demonstrated on reference hardware) |
 
 ## Quick start (development)
 
@@ -38,14 +38,31 @@ uv run pytest -m integration
 
 # Run the API (KB from the synthetic fixture; needs PostgreSQL, Redis and a FHIR server)
 SOM_KB__SOURCE=directory uv run uvicorn services.agent_api.app:create_app --factory
-# Event worker (Kafka/Redpanda)
+# Production-style server (N uvicorn workers; Prometheus multi-process)
+SOM_SERVER_WORKERS=4 PROMETHEUS_MULTIPROC_DIR=/tmp/prom uv run python -m services.agent_api.serve
+# Event worker (Kafka/Redpanda); health + metrics on :9100
 SOM_KAFKA_BOOTSTRAP=localhost:9092 SOM_WORKER_TENANTS=t1 uv run python -m services.event_worker
+
+# Chaos (real processes killed), fuzzing, load
+uv run pytest -m chaos -p no:cov
+uv run pytest tests/contract/test_openapi_fuzz.py
+uv run python -m tests.load.run_local --rate 50 --duration 60 --db-url <postgres admin url> [--k6 path/to/k6]
 ```
+
+## Deployment and operations
+
+Helm chart `infra/helm/som-polypharmacy` (blue-green, HPA, PDB, NetworkPolicies, External
+Secrets, dashboards and alerts) · Terraform `infra/terraform` (AWS, Indian regions only) ·
+runbook `docs/operations/runbook.md` · architecture `docs/architecture.md` · ADR-0015.
+
+Compliance: `docs/srs.md`, `docs/risk/hazard-log.md`, `docs/traceability.md`,
+`docs/security/`, `docs/compliance/`, `docs/regulatory/cdsco-classification.md`.
 
 ## Web app (SMART on FHIR)
 
 ```bash
 cd web && npm ci && npm run dev:demo     # synthetic demo, no EHR needed; see web/README.md
+npm run e2e                              # Playwright: SMART launch → real API (PW_CHANNEL=msedge locally)
 ```
 
 ## Layout

@@ -1,0 +1,13 @@
+apiVersion: v2
+name: som-polypharmacy
+description: >-
+  SOM Polypharmacy Safety Agent — clinical decision support (agent API, event worker, SMART web app).
+  Identifies potential medication-related problems for review by qualified clinicians; never blocks prescribing.
+type: application
+version: 0.8.0
+appVersion: "0.5.0"   # rule engine version
+kubeVersion: ">=1.30.0-0"   # preStop sleep action
+keywords: [clinical-decision-support, fhir, cds-hooks, smart-on-fhir]
+annotations:
+  som.health/intended-use: "docs/intended-use.md"
+  som.health/regulatory: "TODO(regulatory-review): CDSCO medical device software class; see docs/regulatory/cdsco-classification.md"

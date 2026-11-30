@@ -12,21 +12,22 @@ import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, Header, Query, Request
-from fastapi.responses import JSONResponse, StreamingResponse
-from redis.asyncio import Redis
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from sqlalchemy import text
 
 from knowledge_base.memory import InMemoryKB
 from knowledge_base.registry import KBRegistry, ReleaseWatcher
 from knowledge_base.repository import KBReleaseRepository
-from services.agent_api import cds_hooks, persistence, routes_admin, routes_ui
+from services.agent_api import audit, cds_hooks, persistence, routes_admin, routes_ui
 from services.agent_api.deps import get_principal
 from services.agent_api.schemas import CheckRequest, CheckResponse, ExtractRequest, NormalizeRequest, ReadinessReport
 from services.agent_api.workflow import AppState, CheckWorkflow
+from services.common import metrics
 from services.common.auth import CLINICAL_ROLES, Principal, Role, TokenVerifier, can_access_patient, require_any_role
+from services.common.breaker import CircuitBreaker
 from services.common.config import Settings, get_settings
 from services.common.db import create_engine, session_factory
 from services.common.errors import (
@@ -40,19 +41,20 @@ from services.common.http import install_problem_handlers
 from services.common.logs import configure_logging, get_logger
 from services.common.tracing import configure_tracing
 from services.context.access import FacilityResolver, FhirCareTeamResolver
-from services.context.cache import RedisCache
+from services.context.cache import RedisCache, redis_client
 from services.context.fhir_client import FHIRClient
 from services.context.service import ContextService
+from services.context.terminology import TerminologyClient, TerminologyService
 from services.llm_gateway.client import OpenAICompatibleClient
 from services.llm_gateway.gateway import LLMGateway
-from services.llm_gateway.models import ExtractionResult, Language
+from services.llm_gateway.models import ExplanationSource, ExtractionResult, Language
 from services.llm_gateway.templates import template_explanation
 from services.normalizer.models import NormalisationResult
 from services.rule_engine.policy import load_policy, observation_codes
 from services.rule_engine.prioritise import Tier
 from services.rule_engine.version import ENGINE_VERSION
 
-__all__ = ["build_state", "create_app", "get_principal"]
+__all__ = ["build_state", "create_app", "get_principal", "start_kb"]
 
 log = get_logger(__name__)
 IDEMPOTENCY_HEADER = "Idempotency-Key"
@@ -66,12 +68,13 @@ def _state(request: Request) -> AppState:
 async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
     """Construct production dependencies. Returns (state, closables)."""
     settings.assert_safe_for_environment()
+    audit.configure_shards(settings.database.audit_chain_shards)
     policy = load_policy()
     registry = KBRegistry(allow_synthetic=settings.kb.allow_synthetic)
     engine = create_engine(settings.database)
     sessions = session_factory(engine)
-    redis = Redis.from_url(settings.redis.url.get_secret_value())
-    cache = RedisCache(redis)
+    redis = redis_client(settings.redis)
+    cache = RedisCache(redis, CircuitBreaker("redis", reset_after_s=settings.redis.breaker_reset_s))
     fhir = FHIRClient(settings.fhir)
     context = ContextService(
         fhir,
@@ -95,11 +98,42 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
     llm_client = OpenAICompatibleClient(settings.llm) if settings.llm.base_url else None
     state.llm = LLMGateway(settings.llm, llm_client)
     closables: list[Any] = [fhir.aclose, redis.aclose, engine.dispose]
+    term_client = TerminologyClient(settings.terminology) if settings.terminology.base_url else None
+    state.terminology = TerminologyService(term_client, cache, settings.terminology)
+    if term_client is not None:
+        closables.append(term_client.aclose)
     if settings.database.kb_admin_url is not None:
         kb_engine = create_engine(settings.database.model_copy(update={"url": settings.database.kb_admin_url}))
         state.kb_sessions = session_factory(kb_engine)
         closables.append(kb_engine.dispose)
     return state, closables
+
+
+async def start_kb(state: AppState, settings: Settings) -> asyncio.Task[None] | None:
+    """Load the KB: from a directory once, or from the database with a release watcher (polling).
+
+    Shared by the API and the event worker, so both always serve the active release.
+    Returns the watcher task (cancel it on shutdown), or None in directory mode.
+    """
+    if settings.kb.source == "directory":
+        state.registry.load_directory(settings.kb.bundle_dir)
+        return None
+    if state.sessions is None:
+        return None
+    repo = KBReleaseRepository(allow_synthetic=settings.kb.allow_synthetic)
+    factory = state.sessions
+
+    async def fetch() -> uuid.UUID | None:
+        async with factory() as s:
+            return await repo.active_release_id(s)
+
+    async def build(rid: uuid.UUID) -> InMemoryKB:
+        async with factory() as s:
+            return InMemoryKB.from_bundle(await repo.load_bundle(s, rid), str(rid))
+
+    watcher = ReleaseWatcher(state.registry, fetch, build, settings.kb.reload_poll_seconds)
+    await watcher.refresh_once()
+    return asyncio.create_task(watcher.run())
 
 
 def create_app(state: AppState | None = None, verifier: TokenVerifier | None = None) -> FastAPI:  # noqa: PLR0915
@@ -121,23 +155,7 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
             app.state.som = built
             app.state.verifier = verifier or TokenVerifier(settings.auth)
             app.state.cds_verifier = cds_hooks.CDSClientVerifier(settings.cds)
-            if settings.kb.source == "directory":
-                built.registry.load_directory(settings.kb.bundle_dir)
-            elif built.sessions is not None:
-                repo = KBReleaseRepository(allow_synthetic=settings.kb.allow_synthetic)
-                factory = built.sessions
-
-                async def fetch() -> uuid.UUID | None:
-                    async with factory() as s:
-                        return await repo.active_release_id(s)
-
-                async def build(rid: uuid.UUID) -> InMemoryKB:
-                    async with factory() as s:
-                        return InMemoryKB.from_bundle(await repo.load_bundle(s, rid), str(rid))
-
-                watcher = ReleaseWatcher(built.registry, fetch, build, settings.kb.reload_poll_seconds)
-                await watcher.refresh_once()
-                watcher_task = asyncio.create_task(watcher.run())
+            watcher_task = await start_kb(built, settings)
         else:
             app.state.som = state
             app.state.verifier = verifier
@@ -158,6 +176,16 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
         "problems for review; does not diagnose, prescribe or replace clinical judgement.",
     )
     install_problem_handlers(app)
+    app.add_middleware(metrics.MetricsMiddleware, root=lambda: app)
+
+    @app.get("/metrics", include_in_schema=False)
+    async def prometheus(request: Request) -> Response:
+        """Prometheus exposition. In-cluster only: the ingress does not route it (NetworkPolicy)."""
+        kb = _state(request).registry.status()
+        metrics.KB_LOADED.set(1 if kb.loaded else 0)
+        metrics.KB_SYNTHETIC.set(1 if kb.synthetic else 0)
+        body, ctype = metrics.render()
+        return Response(body, media_type=ctype)
     app.include_router(cds_hooks.build_router())
     app.include_router(routes_admin.build_router())
     app.include_router(routes_ui.build_router())
@@ -167,7 +195,16 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
         return {"status": "live"}
 
     @app.get("/health/ready", tags=["health"], response_model=ReadinessReport)
-    async def ready(request: Request) -> JSONResponse:
+    async def ready(
+        request: Request, scope: Annotated[Literal["full", "pod"], Query()] = "full"
+    ) -> JSONResponse:
+        """Readiness. ``full`` (default): KB loaded + FHIR reachable + DB reachable (monitoring, alerts).
+
+        ``pod``: KB loaded only. This is the Kubernetes readiness probe: a pod with a KB can always
+        answer, degraded if FHIR or the DB is down ("drafts only" banner, persisted=false). Taking
+        every pod out of the Service during a FHIR outage would turn that degraded answer into a
+        connection error at the EHR.
+        """
         s = _state(request)
         kb = s.registry.status()
         components: dict[str, Any] = {
@@ -185,7 +222,7 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
         fhir = getattr(s, "fhir", None)
         fhir_ok = await fhir.capability() if fhir is not None else False
         components["fhir"] = {"ok": fhir_ok}
-        ok = kb.loaded and db_ok and fhir_ok
+        ok = kb.loaded if scope == "pod" else kb.loaded and db_ok and fhir_ok
         return JSONResponse(
             status_code=200 if ok else 503,
             content=ReadinessReport(ready=ok, components=components).model_dump(mode="json"),
@@ -259,7 +296,14 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
 
         async def one(fid: str) -> str:
             f = findings[fid]
+            t0 = time.perf_counter()
             exp = await gateway.explain(f, language, kb) if kb is not None else template_explanation(f, language)
+            if exp.source is ExplanationSource.LLM:
+                reason = "accepted"
+            else:
+                reason = "verifier_rejected" if exp.verifier_rejections else "llm_unavailable"
+            metrics.EXPLANATIONS.labels(source=exp.source.value, reason=reason).inc()
+            metrics.EXPLANATION_DURATION.labels(source=exp.source.value).observe(time.perf_counter() - t0)
             return "event: explanation\ndata: " + exp.model_dump_json() + "\n\n"
 
         async def stream() -> AsyncIterator[str]:

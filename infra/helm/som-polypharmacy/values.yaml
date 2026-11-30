@@ -1,0 +1,145 @@
+# SOM Polypharmacy Safety Agent — default values.
+# No secrets here: every credential comes from the secret store via External Secrets (see `secrets`).
+# Region: deploy only to Indian regions (data residency; docs/compliance/dpdp-data-processing.md).
+
+image:
+  registry: "TODO(decision): registry in an Indian region, e.g. <account>.dkr.ecr.ap-south-1.amazonaws.com"
+  backend: som-polypharmacy
+  web: som-polypharmacy-web
+  # Immutable digests are preferred over tags in production (signed with cosign; verified by admission policy).
+  tag: ""          # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+
+environment: production   # SOM_ENVIRONMENT: production refuses synthetic KBs and default secrets at start-up
+
+serviceAccount:
+  create: true
+  # Workload identity for KMS/Secrets Manager access (IRSA on EKS), e.g.
+  # eks.amazonaws.com/role-arn: arn:aws:iam::<account>:role/som-polypharmacy
+  annotations: {}
+
+podSecurity:
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+
+# Non-secret configuration (SOM_* environment). Secrets are in `secrets.keys`.
+config:
+  SOM_KB__SOURCE: database
+  SOM_KB__ALLOW_SYNTHETIC: "false"
+  SOM_KB__GOLDEN_SUITE_DIR: /etc/som/golden
+  SOM_ACCESS__CARE_RELATIONSHIP: fhir_careteam
+  SOM_FHIR__BASE_URL: "TODO(decision): https://fhir.<hospital>.in/fhir"
+  SOM_FHIR__REQUEST_TIMEOUT_S: "1.0"
+  SOM_FHIR__CONTEXT_BUDGET_S: "1.5"
+  SOM_TERMINOLOGY__BASE_URL: ""          # Snowstorm FHIR base; empty = exact SNOMED matching only
+  SOM_LLM__BASE_URL: ""                  # self-hosted vLLM in-cluster; empty = template/rule-based fallbacks
+  SOM_AUTH__ISSUER: "TODO(decision): https://auth.<domain>/realms/som"
+  SOM_AUTH__JWKS_URL: "TODO(decision): https://auth.<domain>/realms/som/protocol/openid-connect/certs"
+  SOM_AUTH__AUDIENCE: som-polypharmacy
+  SOM_TELEMETRY__LOG_JSON: "true"
+  SOM_TELEMETRY__LOG_LEVEL: INFO
+  SOM_TELEMETRY__OTLP_ENDPOINT: http://otel-collector.observability:4318/v1/traces
+  # Connection budget: pods × workers × (POOL_SIZE + MAX_OVERFLOW) must stay below the server's
+  # max_connections minus reserved slots. With HPA max 10 × 4 workers × 10 = 400 → PgBouncer required.
+  SOM_DATABASE__POOL_SIZE: "5"
+  SOM_DATABASE__MAX_OVERFLOW: "5"
+  SOM_DATABASE__PGBOUNCER: "true"
+  SOM_DATABASE__AUDIT_CHAIN_SHARDS: "16"
+  SOM_FORWARDED_ALLOW_IPS: "TODO(decision): ingress controller pod CIDR"
+
+secrets:
+  # External Secrets Operator: a (Cluster)SecretStore backed by AWS Secrets Manager / Vault (KMS-encrypted).
+  externalSecret: true
+  storeRef: { kind: ClusterSecretStore, name: som-secret-store }
+  refreshInterval: 1h
+  remotePrefix: som/production
+  # environment variable → remote key (under remotePrefix)
+  keys:
+    SOM_DATABASE__URL: database-url                   # app login (member of som_app; RLS applies)
+    SOM_DATABASE__KB_ADMIN_URL: database-kb-admin-url # member of som_kb_admin (KB import/activation only)
+    SOM_REDIS__URL: redis-url                         # rediss:// (TLS) with AUTH
+    SOM_TELEMETRY__PATIENT_ID_HASH_KEY: patient-id-hash-key
+    SOM_FHIR__BEARER_TOKEN: fhir-bearer-token
+    SOM_CDS__CLIENTS: cds-clients                     # JSON list of trusted EHR clients + JWKS URLs
+  # Set false only for local/kind clusters: then create Secret "<release>-secrets" yourself.
+
+agentApi:
+  # Blue-green: both colours may run; the Service routes to `activeColor`. Deploy the new version to the
+  # idle colour, run `helm test` against the preview Service, then switch activeColor (docs/operations/runbook.md).
+  activeColor: blue
+  colors:
+    blue: { enabled: true, tag: "" }
+    green: { enabled: false, tag: "" }
+  replicas: 3
+  workers: 4                       # uvicorn processes per pod (≈ CPU limit)
+  resources:
+    requests: { cpu: "3", memory: 1536Mi }
+    limits: { cpu: "4", memory: 3Gi }
+  hpa: { enabled: true, minReplicas: 3, maxReplicas: 10, targetCPU: 60 }
+  pdb: { minAvailable: 2 }
+  terminationGracePeriodSeconds: 30
+  topologySpread: true
+
+eventWorker:
+  enabled: true
+  replicas: 2
+  resources:
+    requests: { cpu: 500m, memory: 512Mi }
+    limits: { cpu: "1", memory: 1Gi }
+  # CPU-based by default; consumer lag (KEDA Kafka scaler) is the better signal once Kafka hosting is decided.
+  hpa: { enabled: true, minReplicas: 2, maxReplicas: 6, targetCPU: 70 }
+  pdb: { minAvailable: 1 }
+  config:
+    SOM_KAFKA_BOOTSTRAP: "TODO(decision): kafka bootstrap (MSK / Strimzi)"
+    SOM_WORKER_TENANTS: ""
+    SOM_OUTBOX_INTERVAL_S: "10"
+
+web:
+  enabled: true
+  replicas: 2
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { cpu: 250m, memory: 128Mi }
+  pdb: { minAvailable: 1 }
+  # Origins the SMART app talks to directly (discovery + token endpoint) and EHRs allowed to frame it.
+  cspConnectSrc: "TODO(decision): https://auth.<domain> https://fhir.<hospital>.in"
+  cspFrameAncestors: "'none'"
+
+ingress:
+  enabled: true
+  className: nginx
+  host: "TODO(decision): som.<domain>.in"
+  tlsSecretName: som-tls           # cert-manager; TLS 1.3 only (ingress controller config)
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-protocols: "TLSv1.3"
+    nginx.ingress.kubernetes.io/proxy-body-size: "256k"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"   # SSE explanations stream
+    nginx.ingress.kubernetes.io/limit-rps: "50"          # per client IP; EHR gateways may need an allowlist
+
+goldenSuite:
+  # The KB activation gate needs the golden suite matching the licensed KB (not shipped in the image).
+  configMap: som-golden-suite
+
+migrations:
+  enabled: true                     # Alembic pre-install/pre-upgrade hook (owner role via secret key below)
+  ownerUrlKey: database-owner-url
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: ingress-nginx
+  monitoringNamespace: observability
+  # Egress allow-list (CIDRs of managed services; DNS is always allowed).
+  egressCIDRs:
+    database: []        # RDS / PgBouncer
+    redis: []           # ElastiCache
+    kafka: []
+    fhir: []            # hospital FHIR server(s)
+    auth: []            # Keycloak / EHR authorization server (JWKS)
+    llm: []             # in-cluster vLLM (or its node CIDR)
+    terminology: []
+
+monitoring:
+  serviceMonitor: true
+  prometheusRule: true
+  grafanaDashboards: true           # ConfigMaps labelled for the Grafana sidecar

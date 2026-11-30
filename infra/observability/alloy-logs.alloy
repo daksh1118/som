@@ -1,0 +1,48 @@
+// Grafana Alloy: SOM pod logs → Loki.
+//
+// Services log JSON (structlog) with patient identifiers already pseudonymised ("pid:<hmac>") and
+// no free text (services/common/logs.py). Defence in depth here:
+//   * only low-cardinality labels (namespace, component, level, event): never ids,
+//   * any line still containing a raw FHIR patient reference or a long digit run (Aadhaar/ABHA-like)
+//     is dropped and counted, never shipped.
+discovery.kubernetes "pods" {
+  role = "pod"
+  namespaces { names = ["som"] }
+}
+
+discovery.relabel "som" {
+  targets = discovery.kubernetes.pods.targets
+  rule {
+    source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_component"]
+    target_label  = "component"
+  }
+  rule {
+    source_labels = ["__meta_kubernetes_namespace"]
+    target_label  = "namespace"
+  }
+}
+
+loki.source.kubernetes "som" {
+  targets    = discovery.relabel.som.output
+  forward_to = [loki.process.som.receiver]
+}
+
+loki.process "som" {
+  stage.drop {
+    expression          = "Patient/[A-Za-z0-9\\-.]{1,64}|\\b\\d{12,14}\\b"
+    drop_counter_reason = "possible_phi"
+  }
+  stage.json {
+    expressions = { level = "level", event = "event" }
+  }
+  stage.labels {
+    values = { level = "", event = "" }
+  }
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki-gateway.observability/loki/api/v1/push"
+  }
+}

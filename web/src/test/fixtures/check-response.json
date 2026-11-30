@@ -509,7 +509,7 @@
       "status": "performed"
     }
   ],
-  "engine_version": "0.4.0",
+  "engine_version": "0.5.0",
   "findings": [
     {
       "check_code": "C03",
@@ -765,7 +765,7 @@
     }
   ],
   "id": "6f1c2a4e-1d2b-4c3a-9e8f-0a1b2c3d4e5f",
-  "input_hash": "2ef5d3ad69788032f6c906aa0f5ed66520609541011fce9489c245b927ec4f88",
+  "input_hash": "2fc4ebfdf46a9615d61b3a5e1f3e0e55cea4808835857183e37a952602fab6d7",
   "kb": {
     "checksum": "8bde42e7b59d74c506a36c213e40583cfbc925a2082e4158a23fd54222b597af",
     "release_id": "dir:8bde42e7b59d",

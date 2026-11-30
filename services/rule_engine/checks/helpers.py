@@ -11,7 +11,7 @@ from knowledge_base.criteria import CodeRef, Logic, parse_logic
 from knowledge_base.domain import CriteriaRule, CriteriaSet
 from knowledge_base.memory import InMemoryKB
 from services.normalizer.units import Quantity, UnsupportedUnitError, convert, is_count_unit
-from services.rule_engine.inputs import Condition, EngineInput
+from services.rule_engine.inputs import Condition, EngineInput, Hierarchy
 from services.rule_engine.policy import CheckPolicy, CodeList
 
 ICD10 = "http://hl7.org/fhir/sid/icd-10"
@@ -28,12 +28,26 @@ def active_conditions(inp: EngineInput, policy: CheckPolicy) -> list[Condition]:
 
 
 def code_matches(policy: CheckPolicy, system: str, code: str, cond: Condition) -> bool:
-    """ICD-10 by category prefix (policy), SNOMED and others exactly. TODO: SNOMED subsumption via terminology."""
+    """ICD-10 by category prefix (policy); SNOMED by subsumption when the condition carries its
+    ancestors (terminology service, S4), else exactly; other systems exactly."""
     if cond.system != system:
         return False
     if system == ICD10 and policy.conditions.icd10_prefix_match:
         return _icd(cond.code).startswith(_icd(code))
+    if system == SNOMED and code in cond.ancestors:
+        return True
     return cond.code == code
+
+
+def hierarchy_reasons(conds: Iterable[Condition]) -> list[str]:
+    """A reason when SNOMED subsumption was wanted but unavailable (terminology down, nothing cached).
+
+    Exact matches still apply; broader KB concepts may have been missed, so the check is PARTIAL.
+    """
+    n = sum(1 for c in conds if c.system == SNOMED and c.hierarchy is Hierarchy.UNAVAILABLE)
+    if not n:
+        return []
+    return [f"SNOMED hierarchy unavailable for {n} condition(s): only exact condition codes were matched."]
 
 
 def matching_conditions(policy: CheckPolicy, conds: Iterable[Condition], refs: Iterable[CodeRef]) -> list[Condition]:

@@ -75,9 +75,22 @@ class DatabaseSettings(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     url: SecretStr = SecretStr("postgresql+asyncpg://som:som@localhost:5432/som")
-    pool_size: int = Field(default=10, ge=1)
-    max_overflow: int = Field(default=10, ge=0)
+    #: Per worker *process*. Sizing rule: pods × workers × (pool_size + max_overflow) must stay below
+    #: the server's max_connections minus reserved slots (or go through PgBouncer). See the Helm values.
+    pool_size: int = Field(default=5, ge=1)
+    max_overflow: int = Field(default=5, ge=0)
     statement_timeout_ms: int = Field(default=5_000, ge=100)
+    #: TCP connect timeout. A partitioned DB must not stall a check for asyncpg's 60 s default.
+    connect_timeout_s: float = Field(default=1.0, gt=0)
+    #: Max wait for a pooled connection before giving up.
+    pool_timeout_s: float = Field(default=1.0, gt=0)
+    #: After a DB failure on the check path, skip DB calls for this long (then one trial call).
+    breaker_reset_s: float = Field(default=5.0, gt=0)
+    #: Behind PgBouncer in transaction mode: disable asyncpg's prepared-statement caches (they are
+    #: per server connection, which transaction pooling does not pin). RLS uses SET LOCAL, which is safe.
+    pgbouncer: bool = False
+    #: Independent audit hash chains per tenant (appends to one chain are serialised).
+    audit_chain_shards: int = Field(default=16, ge=1, le=1024)
     #: Separate login for KB import/activation (member of som_kb_admin). Unset → KB admin API disabled.
     kb_admin_url: SecretStr | None = None
 
@@ -124,6 +137,12 @@ class RedisSettings(BaseModel):
     url: SecretStr = SecretStr("redis://localhost:6379/0")
     context_ttl_s: int = Field(default=300, ge=1)
     idempotency_ttl_s: int = Field(default=86_400, ge=60)
+    #: Connect / per-command timeouts. The cache is optional on the check path: a slow or
+    #: partitioned Redis must cost milliseconds, not the client's unbounded default.
+    connect_timeout_s: float = Field(default=0.2, gt=0)
+    op_timeout_s: float = Field(default=0.2, gt=0)
+    #: After a Redis failure, bypass the cache for this long (then one trial command).
+    breaker_reset_s: float = Field(default=5.0, gt=0)
 
 
 class AccessSettings(BaseModel):
@@ -175,6 +194,27 @@ class LLMSettings(BaseModel):
     max_input_chars: int = Field(default=2000, ge=100, le=20_000)
 
 
+class TerminologySettings(BaseModel):
+    """FHIR terminology server (e.g. Snowstorm with SNOMED CT + India extension) for SNOMED subsumption.
+
+    ``base_url`` None → no subsumption: SNOMED condition codes match KB rules exactly.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    base_url: str | None = None
+    #: SNOMED CT edition/version URI passed as ``system-version`` (None → server default).
+    snomed_version: str | None = None
+    bearer_token: SecretStr | None = None
+    #: Whole-of-step budget for expanding all of one patient's condition codes.
+    budget_s: float = Field(default=0.5, gt=0)
+    #: Cached ancestor sets younger than this are used without calling the server.
+    refresh_s: int = Field(default=86_400, ge=1)
+    #: How long a cached map may still be used while the server is down ("cached maps + warning").
+    cache_ttl_s: int = Field(default=30 * 86_400, ge=3600)
+    max_codes: int = Field(default=200, ge=1, le=2000)
+
+
 class TelemetrySettings(BaseModel):
     """Logging and tracing settings."""
 
@@ -220,6 +260,7 @@ class Settings(BaseSettings):
     access: AccessSettings = AccessSettings()
     cds: CDSSettings = CDSSettings()
     llm: LLMSettings = LLMSettings()
+    terminology: TerminologySettings = TerminologySettings()
     thresholds: ClinicalThresholds = ClinicalThresholds()
 
     def assert_safe_for_environment(self) -> None:

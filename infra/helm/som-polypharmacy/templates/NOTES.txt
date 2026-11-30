@@ -1,0 +1,14 @@
+SOM Polypharmacy Safety Agent {{ .Chart.AppVersion }} — active colour: {{ .Values.agentApi.activeColor }}
+
+Clinical decision support for qualified clinicians. It never blocks prescribing.
+
+Before routing clinical traffic:
+  1. helm test {{ .Release.Name }}             (liveness + KB loaded + KB not synthetic)
+  2. Check the readiness report: GET /health/ready (KB, FHIR, DB) via the preview Service
+  3. Confirm the active KB release passed the golden-suite gate (KB release manager)
+
+Blue-green switch (after the idle colour passes its smoke test):
+  helm upgrade {{ .Release.Name }} <chart> --reuse-values --set agentApi.activeColor=<idle colour>
+Rollback: set activeColor back (the previous colour keeps running until disabled).
+
+Runbook: docs/operations/runbook.md

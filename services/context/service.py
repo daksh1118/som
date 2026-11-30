@@ -21,6 +21,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from services.common import metrics
 from services.common.config import FHIRSettings
 from services.common.errors import DependencyUnavailableError
 from services.common.logs import get_logger
@@ -181,6 +182,7 @@ class ContextService:
             cached = await self._cache.get(key)
         except Exception as exc:  # noqa: BLE001 (cache outage must not fail the check)
             log.warning("context.cache_unavailable", error_type=type(exc).__name__)
+            metrics.degraded("cache", "bypassed")
             cached = None
         if cached is not None:
             return FetchedContext.from_json(cached)
@@ -188,6 +190,7 @@ class ContextService:
             ctx = await asyncio.wait_for(self._fetch(patient_ref, as_of), timeout=self._settings.context_budget_s)
         except TimeoutError:
             log.warning("context.budget_exceeded", budget_s=self._settings.context_budget_s)
+            metrics.degraded("fhir", "budget_exceeded")
             return FetchedContext.unavailable_all("Patient history fetch exceeded its time budget.")
         if not ctx.unavailable:  # cache only complete fetches
             try:
@@ -197,5 +200,13 @@ class ContextService:
         return ctx
 
     async def invalidate(self, tenant_id: str, patient_ref: str) -> None:
-        """Drop the cached context (called on MedicationDispense/Observation/AllergyIntolerance events)."""
-        await self._cache.delete(context_key(tenant_id, patient_ref, self._hash_key))
+        """Drop the cached context (called on MedicationDispense/Observation/AllergyIntolerance events).
+
+        A cache outage must not stop the recheck: while Redis is down nothing is served from it,
+        and entries written before the outage expire within ``context_ttl_s``.
+        """
+        try:
+            await self._cache.delete(context_key(tenant_id, patient_ref, self._hash_key))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("context.invalidate_failed", error_type=type(exc).__name__)
+            metrics.degraded("cache", "invalidate_failed")

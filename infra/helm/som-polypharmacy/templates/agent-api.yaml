@@ -1,0 +1,144 @@
+{{- /*
+Agent API, blue-green: one Deployment per enabled colour. The main Service selects the active
+colour; the "-preview" Service selects the idle one for smoke tests before the switch.
+*/ -}}
+{{- $root := . -}}
+{{- range $color, $c := .Values.agentApi.colors }}
+{{- if $c.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "som.fullname" $root }}-api-{{ $color }}
+  labels: {{- include "som.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: agent-api
+    som.health/color: {{ $color }}
+spec:
+  {{- if not $root.Values.agentApi.hpa.enabled }}
+  replicas: {{ $root.Values.agentApi.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: { maxUnavailable: 0, maxSurge: 1 }
+  selector:
+    matchLabels: {{- include "som.selector" $root | nindent 6 }}
+      app.kubernetes.io/component: agent-api
+      som.health/color: {{ $color }}
+  template:
+    metadata:
+      labels: {{- include "som.selector" $root | nindent 8 }}
+        app.kubernetes.io/component: agent-api
+        som.health/color: {{ $color }}
+      annotations:
+        checksum/config: {{ include (print $root.Template.BasePath "/config.yaml") $root | sha256sum }}
+    spec:
+      serviceAccountName: {{ include "som.fullname" $root }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "som.podSecurityContext" $root | nindent 8 }}
+      terminationGracePeriodSeconds: {{ $root.Values.agentApi.terminationGracePeriodSeconds }}
+      {{- if $root.Values.agentApi.topologySpread }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "som.selector" $root | nindent 14 }}
+              app.kubernetes.io/component: agent-api
+      {{- end }}
+      containers:
+        - name: agent-api
+          image: {{ include "som.backendImage" (dict "root" $root "tag" $c.tag) }}
+          imagePullPolicy: {{ $root.Values.image.pullPolicy }}
+          securityContext: {{- include "som.containerSecurityContext" $root | nindent 12 }}
+          ports:
+            - { name: http, containerPort: 8000 }
+          envFrom: {{- include "som.envFrom" $root | nindent 12 }}
+          env:
+            - { name: SOM_SERVER_WORKERS, value: {{ $root.Values.agentApi.workers | quote }} }
+            - { name: PROMETHEUS_MULTIPROC_DIR, value: /tmp/prometheus }
+          # Liveness: the process answers. Readiness (pod scope): a KB is loaded, so the pod can always
+          # answer — degraded if FHIR/DB are down. Full dependency readiness is monitored, not probed.
+          startupProbe:
+            httpGet: { path: /health/ready?scope=pod, port: http }
+            periodSeconds: 5
+            failureThreshold: 36   # KB load from the DB may take up to 3 min
+          livenessProbe:
+            httpGet: { path: /health/live, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /health/ready?scope=pod, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 2
+          lifecycle:
+            preStop:   # let the ingress drop the endpoint before uvicorn starts draining
+              sleep: { seconds: 5 }
+          resources: {{- toYaml $root.Values.agentApi.resources | nindent 12 }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+            - { name: golden, mountPath: /etc/som/golden, readOnly: true }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 256Mi }
+        - name: golden
+          configMap: { name: {{ $root.Values.goldenSuite.configMap }}, optional: true }
+---
+{{- if $root.Values.agentApi.hpa.enabled }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "som.fullname" $root }}-api-{{ $color }}
+  labels: {{- include "som.labels" $root | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ include "som.fullname" $root }}-api-{{ $color }} }
+  minReplicas: {{ $root.Values.agentApi.hpa.minReplicas }}
+  maxReplicas: {{ $root.Values.agentApi.hpa.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ $root.Values.agentApi.hpa.targetCPU }} } }
+  behavior:
+    scaleDown: { stabilizationWindowSeconds: 300 }
+---
+{{- end }}
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "som.fullname" $root }}-api-{{ $color }}
+  labels: {{- include "som.labels" $root | nindent 4 }}
+spec:
+  minAvailable: {{ $root.Values.agentApi.pdb.minAvailable }}
+  selector:
+    matchLabels: {{- include "som.selector" $root | nindent 6 }}
+      app.kubernetes.io/component: agent-api
+      som.health/color: {{ $color }}
+---
+{{- end }}
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "som.fullname" . }}-api
+  labels: {{- include "som.labels" . | nindent 4 }}
+    app.kubernetes.io/component: agent-api
+    som.health/metrics: "true"
+spec:
+  selector: {{- include "som.selector" . | nindent 4 }}
+    app.kubernetes.io/component: agent-api
+    som.health/color: {{ .Values.agentApi.activeColor }}
+  ports:
+    - { name: http, port: 80, targetPort: http }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "som.fullname" . }}-api-preview
+  labels: {{- include "som.labels" . | nindent 4 }}
+    app.kubernetes.io/component: agent-api-preview
+spec:
+  selector: {{- include "som.selector" . | nindent 4 }}
+    app.kubernetes.io/component: agent-api
+    som.health/color: {{ ternary "green" "blue" (eq .Values.agentApi.activeColor "blue") }}
+  ports:
+    - { name: http, port: 80, targetPort: http }

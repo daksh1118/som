@@ -156,12 +156,26 @@ class Observation(_In):
         return v
 
 
+class Hierarchy(StrEnum):
+    """How a SNOMED condition code's ancestors were obtained (terminology service, S4)."""
+
+    #: No terminology service configured: exact code matching only (the pre-Phase-8 behaviour).
+    NOT_USED = "not_used"
+    EXPANDED = "expanded"
+    #: Terminology service down; a cached ancestor map was used.
+    CACHED = "cached"
+    #: Terminology service down and no cached map: exact code matching only.
+    UNAVAILABLE = "unavailable"
+
+
 class Condition(_In):
-    """A coded condition (used by C04, Phase 6)."""
+    """A coded condition (C04, C06, C08). ``ancestors``: SNOMED supertypes (not including the code itself)."""
 
     system: str
     code: str
     clinical_status: str = "active"
+    ancestors: tuple[str, ...] = ()
+    hierarchy: Hierarchy = Hierarchy.NOT_USED
 
 
 class PatientContext(_In):

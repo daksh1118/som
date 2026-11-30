@@ -22,7 +22,8 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
+from sqlalchemy.exc import TimeoutError as SATimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from knowledge_base.memory import InMemoryKB
@@ -37,7 +38,9 @@ from services.agent_api.schemas import (
     MedicineView,
     StepTrace,
 )
+from services.common import metrics
 from services.common.auth import CLINICAL_ROLES, Principal, Role, can_access_patient, require_any_role
+from services.common.breaker import CircuitBreaker
 from services.common.config import Settings
 from services.common.errors import AuthorizationError, ConflictError, DependencyUnavailableError, NotFoundError
 from services.common.hashing import content_hash
@@ -48,6 +51,7 @@ from services.context.assemble import AssembledContext, assemble
 from services.context.cache import Cache
 from services.context.fhir_client import FHIRNotFoundError
 from services.context.service import ContextService, FetchedContext
+from services.context.terminology import TerminologyService
 from services.llm_gateway.gateway import LLMGateway
 from services.normalizer.models import NormalisationResult
 from services.normalizer.normaliser import Normaliser, NormaliserConfig
@@ -90,8 +94,32 @@ class AppState:
     kb_sessions: async_sessionmaker[AsyncSession] | None = None
     #: LLM gateway (None → template / rule-based fallbacks only).
     llm: LLMGateway | None = None
+    #: SNOMED subsumption (None or unconfigured → exact condition-code matching).
+    terminology: TerminologyService | None = None
     clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)
+    #: Skips DB calls on the synchronous path while the database is failing (see breaker.py).
+    db_breaker: CircuitBreaker | None = None
     _normalisers: dict[str, Normaliser] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.db_breaker is None:
+            self.db_breaker = CircuitBreaker("db", reset_after_s=self.settings.database.breaker_reset_s)
+
+    @property
+    def breaker(self) -> CircuitBreaker:
+        """The DB circuit breaker (always set after construction)."""
+        if self.db_breaker is None:  # pragma: no cover (set in __post_init__)
+            raise RuntimeError("db_breaker not initialised")
+        return self.db_breaker
+
+    def db_available(self) -> bool:
+        """True if the DB is configured and the breaker allows a call now."""
+        if self.sessions is None:
+            return False
+        if self.breaker.allow():
+            return True
+        metrics.degraded("db", "circuit_open")
+        return False
 
     @property
     def gateway(self) -> LLMGateway:
@@ -113,7 +141,9 @@ class _Trace:
         self.steps: list[StepTrace] = []
 
     def add(self, step: WorkflowStep, t0: float, outcome: str) -> None:
-        self.steps.append(StepTrace(step=step.value, ms=round((time.perf_counter() - t0) * 1000, 2), outcome=outcome))
+        elapsed = time.perf_counter() - t0
+        metrics.STEP_DURATION.labels(step=step.value).observe(elapsed)
+        self.steps.append(StepTrace(step=step.value, ms=round(elapsed * 1000, 2), outcome=outcome))
 
 
 def draft_entry(order: DraftOrder, res: NormalisationResult, kb: InMemoryKB) -> MedicationEntry:
@@ -144,6 +174,29 @@ def _drafts_only_context() -> PatientContext:
     return PatientContext(history_available=False, labs_available=False, allergy_history=AllergyHistory.UNAVAILABLE)
 
 
+def is_db_outage(exc: BaseException) -> bool:
+    """True if ``exc`` means the database is unreachable (not: pool exhausted, a bad query, a conflict)."""
+    if isinstance(exc, SATimeoutError):
+        return False  # QueuePool timeout: every connection busy (load), the server is up
+    if isinstance(exc, DBAPIError):
+        return bool(exc.connection_invalidated) or type(exc).__name__ in {"OperationalError", "InterfaceError"}
+    return isinstance(exc, (OSError, TimeoutError, ConnectionError))
+
+
+def _observe(
+    trigger: str, status: str, result: EngineResult, alerts: tuple[Alert, ...], *, persisted: bool, seconds: float
+) -> None:
+    """Record check metrics (closed label sets only: trigger kind, statuses, check codes, tiers)."""
+    metrics.CHECK_DURATION.labels(trigger=trigger.split(":", 1)[0], status=status).observe(seconds)
+    for c in result.checks:
+        metrics.CHECK_RESULTS.labels(check=c.code.value, status=c.status.value).inc()
+    check_of = {f.id: f.check_code.value for f in result.findings}
+    for a in alerts:
+        metrics.FINDINGS.labels(check=check_of.get(a.finding_id, "unknown"), tier=a.tier.value).inc()
+    if not persisted:
+        metrics.degraded("db", "not_persisted")
+
+
 class CheckWorkflow:
     """Runs one check end to end."""
 
@@ -165,12 +218,14 @@ class CheckWorkflow:
         fetched: FetchedContext = prefetched or await self._s.context.get(principal.tenant_id, req.patient_ref, as_of)
         if fetched.patient is None:
             banners.append(BANNER_HISTORY)
+            metrics.degraded("fhir", "drafts_only")
             return None, "skipped_no_patient_data"
         if not principal.has_role(Role.SYSTEM):
             try:
                 access = await self._s.access.resolve(principal, req.patient_ref, fetched.patient)
             except DependencyUnavailableError:
                 banners.append(BANNER_ACCESS)
+                metrics.degraded("access", "drafts_only")
                 return None, "unverifiable"
             if not can_access_patient(principal, access):
                 raise AuthorizationError("Caller has no care relationship with this patient.")
@@ -178,6 +233,7 @@ class CheckWorkflow:
         assembled = assemble(fetched, kb, self._s.normaliser(kb), as_of, Decimal(grace))
         if not assembled.patient.history_available:
             banners.append(BANNER_HISTORY)
+            metrics.degraded("fhir", "partial_history")
         banners.extend(assembled.warnings)
         return assembled, "granted"
 
@@ -232,6 +288,18 @@ class CheckWorkflow:
 
         history = assembled.history if assembled else ()
         patient = assembled.patient if assembled else _drafts_only_context()
+
+        # S4 (conditions): SNOMED ancestors from the terminology service, cached; degrades visibly
+        term = self._s.terminology
+        if term is not None and term.enabled and patient.conditions:
+            t0 = time.perf_counter()
+            with step_span(WorkflowStep.S4_NORMALISE, hk, {"conditions": len(patient.conditions)}):
+                expansion = await term.expand(patient)
+            patient = expansion.patient
+            banners.extend(expansion.banners)
+            if expansion.outcome in {"cached", "unavailable"}:
+                metrics.degraded("terminology", expansion.outcome)
+            trace.add(WorkflowStep.S4_NORMALISE, t0, f"terminology {expansion.outcome}")
         draft_ids = {d.entry_id for d in drafts}
         inp = EngineInput(
             as_of=as_of, medications=(*drafts, *(h for h in history if h.entry_id not in draft_ids)), patient=patient
@@ -277,6 +345,7 @@ class CheckWorkflow:
                 trigger=trigger,
             )
         trace.add(WorkflowStep.S9_RESPOND, t0, "persisted" if persisted else "not_persisted")
+        _observe(trigger, response.status, result, alerts, persisted=persisted, seconds=time.perf_counter() - t_start)
         return response.model_copy(update={"workflow": tuple(trace.steps)})
 
     # ------------------------------------------------------------------ helpers
@@ -343,39 +412,62 @@ class CheckWorkflow:
 
     async def _override_keys(self, principal: Principal, patient_ref: str, as_of: dt.datetime) -> set[str]:
         """Suppression keys this clinician overrode recently; empty if unknown (fails towards showing alerts)."""
-        if self._s.sessions is None:
+        if self._s.sessions is None or not self._s.db_available():
             return set()
         window = self._s.policy.policy.prioritisation.override_suppression_window.value
         try:
             async with self._s.sessions() as session, session.begin():
                 await persistence.set_tenant(session, principal.tenant_id)
-                return await persistence.recent_override_keys(
+                keys = await persistence.recent_override_keys(
                     session, patient_ref, principal.user_id, as_of - dt.timedelta(days=float(window))
                 )
         except Exception as exc:  # noqa: BLE001 (no suppression is the safe failure)
+            self._db_failed(exc)
             log.warning("prioritise.override_lookup_failed", error_type=type(exc).__name__)
             return set()
+        self._s.breaker.success()
+        return keys
+
+    def _db_failed(self, exc: BaseException) -> None:
+        """Open the DB breaker for outages only. Pool saturation is load: shedding it would drop records."""
+        if is_db_outage(exc):
+            self._s.breaker.failure()
+        else:
+            metrics.degraded("db", "pool_saturated" if isinstance(exc, SATimeoutError) else "query_failed")
 
     def _idem_key(self, principal: Principal, key: str) -> str:
         return f"idem:v1:{principal.tenant_id}:{principal.user_id}:{key}"
 
-    async def _replay(self, principal: Principal, key: str, request_hash: str) -> CheckResponse | None:
-        """Return the stored response for a repeated key; 409 if the key was used for a different body."""
+    async def _replay(
+        self, principal: Principal, key: str, request_hash: str, *, durable: bool = False
+    ) -> CheckResponse | None:
+        """Return the stored response for a repeated key; 409 if the key was used for a different body.
+
+        Redis answers first. The durable DB lookup runs only when Redis is unavailable: on a Redis
+        miss the request proceeds, and a key already in the DB is still caught at persistence by
+        the unique constraint (IntegrityError → this replay, or 409 for a different body). This
+        keeps a DB round trip off every new check without weakening idempotency. ``durable=True``
+        (after such a conflict) always consults the DB.
+        """
         stored: dict[str, Any] | None = None
+        cache_ok = True
         try:
             raw = await self._s.cache.get(self._idem_key(principal, key))
             if raw is not None:
                 stored = json.loads(raw)
         except Exception as exc:  # noqa: BLE001
+            cache_ok = False
             log.warning("idempotency.cache_unavailable", error_type=type(exc).__name__)
-        if stored is None and self._s.sessions is not None:
+        if stored is None and (durable or not cache_ok) and self._s.sessions is not None and self._s.db_available():
             try:
                 async with self._s.sessions() as session, session.begin():
                     await persistence.set_tenant(session, principal.tenant_id)
                     row = await persistence.find_idempotent(session, principal.tenant_id, principal.user_id, key)
                     if row is not None:
                         stored = {"hash": row.request_hash, "check_id": str(row.check_run_id)}
+                self._s.breaker.success()
             except Exception as exc:  # noqa: BLE001
+                self._db_failed(exc)
                 log.warning("idempotency.db_unavailable", error_type=type(exc).__name__)
         if stored is None:
             return None
@@ -385,12 +477,19 @@ class CheckWorkflow:
         return CheckResponse.model_validate({**body, "replayed": True}) if body is not None else None
 
     async def _load_result(self, tenant_id: str, check_id: uuid.UUID) -> dict[str, Any] | None:
-        if self._s.sessions is None:
+        """Stored result, or None if unavailable (the check is then simply re-run: it is deterministic)."""
+        if self._s.sessions is None or not self._s.db_available():
             return None
-        async with self._s.sessions() as session, session.begin():
-            await persistence.set_tenant(session, tenant_id)
-            row = await persistence.load_check_run(session, check_id)
-            return dict(row.result_json) if row is not None else None
+        try:
+            async with self._s.sessions() as session, session.begin():
+                await persistence.set_tenant(session, tenant_id)
+                row = await persistence.load_check_run(session, check_id)
+        except Exception as exc:  # noqa: BLE001 (Redis knew the key but the DB is down: recompute)
+            self._db_failed(exc)
+            log.warning("idempotency.result_unavailable", error_type=type(exc).__name__)
+            return None
+        self._s.breaker.success()
+        return dict(row.result_json) if row is not None else None
 
     async def _persist(
         self,
@@ -409,7 +508,7 @@ class CheckWorkflow:
         alerts: tuple[Alert, ...] = (),
         trigger: str = "rest",
     ) -> tuple[bool, CheckResponse]:
-        if self._s.sessions is None:
+        if self._s.sessions is None or not self._s.db_available():
             return False, self._unrecorded(response)
         duration = int((time.perf_counter() - t_start) * 1000)
         body = response.model_dump(mode="json", exclude={"workflow"})
@@ -430,19 +529,20 @@ class CheckWorkflow:
                     duration_ms=duration,
                     alerts=alerts,
                     department=principal.department,
-                )
-                await persistence.save_idempotent(
-                    session, principal.tenant_id, principal.user_id, key, request_hash, check_id
+                    idempotency=(key, request_hash),
                 )
         except IntegrityError:
             # A concurrent request with the same key won the race: return its result.
-            replay = await self._replay(principal, key, request_hash)
+            self._s.breaker.success()
+            replay = await self._replay(principal, key, request_hash, durable=True)
             if replay is not None:
                 return True, replay
             return False, self._unrecorded(response)
         except Exception as exc:  # noqa: BLE001 (DB down must not block prescribing)
+            self._db_failed(exc)
             log.error("check.persist_failed", error_type=type(exc).__name__, abac=access)
             return False, self._unrecorded(response)
+        self._s.breaker.success()
         try:
             await self._s.cache.set(
                 self._idem_key(principal, key),

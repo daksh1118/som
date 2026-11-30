@@ -19,3 +19,6 @@ Each assumption can be overturned. Changing one means updating the ADR or module
 | A13 | If the active release is retired and nothing replaces it, pods **unload** the KB. Readiness then fails and CDS returns "Medication safety check unavailable", instead of continuing on a retired KB. | `ReleaseWatcher.refresh_once` |
 | A14 | Keycloak tokens carry `tenant_id` and `facility_ids` claims (via protocol mappers) and realm roles `doctor`, `pharmacist`, `admin`, `auditor`, `system`. | `services/common/auth.py` |
 | A15 | The ABAC care relationship is a set of care-team user ids supplied by the context service. Its source (FHIR CareTeam / Encounter.participant / HIS roster) is decided in Phase 3. | `PatientAccessContext` |
+| A16 | SNOMED subsumption comes from a FHIR terminology server (Snowstorm) via `ValueSet/$expand` with ECL `>>code`. Without one, SNOMED codes match exactly, as before. | `services/context/terminology.py` |
+| A17 | Kubernetes readiness uses `/health/ready?scope=pod` (KB loaded). The full readiness (KB + FHIR + DB) is for monitoring. | ADR-0015 |
+| A18 | Reference cloud: AWS `ap-south-1` (DR `ap-south-2`), pending the vendor decision. | `infra/terraform` |

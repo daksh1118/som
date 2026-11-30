@@ -18,7 +18,7 @@ from decimal import Decimal
 
 from knowledge_base.domain import ChildPughClass, HepaticRule
 from services.rule_engine.checks.base import CheckContext, ingredient_name, make_finding, med_scope, result
-from services.rule_engine.checks.helpers import active_conditions, in_code_list, latest_lab
+from services.rule_engine.checks.helpers import active_conditions, hierarchy_reasons, in_code_list, latest_lab
 from services.rule_engine.inputs import MedicationEntry
 from services.rule_engine.policy import Band, threshold_days
 from services.rule_engine.results import CheckCode, CheckResult, Finding
@@ -81,7 +81,7 @@ def evaluate(ctx: CheckContext) -> CheckResult:
         return result(
             CODE,
             [],
-            scope.reasons,
+            [*scope.reasons, *hierarchy_reasons(conds)],
             notes=["No chronic liver disease recorded; Child-Pugh not computed and hepatic rules not applied."],
         )
     if not patient.labs_available:
@@ -92,7 +92,7 @@ def evaluate(ctx: CheckContext) -> CheckResult:
     status = ctx.policy.renal.accepted_observation_status
     days = threshold_days(pol.lab_max_age)
     components: dict[str, int | None] = {}
-    reasons = list(scope.reasons)
+    reasons = [*scope.reasons, *hierarchy_reasons(conds)]
     bili, r = _bilirubin_mg_dl(ctx)
     components["bilirubin"] = points(bili, pol.bilirubin_bands_mg_dl) if bili is not None else None
     alb_lab, r2 = latest_lab(ctx.inp, pol.albumin_loinc, days, "g/dL", status)

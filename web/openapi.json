@@ -3093,7 +3093,7 @@
   "info": {
     "description": "Clinical decision support for qualified clinicians. Identifies potential medication-related problems for review; does not diagnose, prescribe or replace clinical judgement.",
     "title": "SOM Polypharmacy Safety Agent",
-    "version": "0.4.0"
+    "version": "0.5.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -3339,7 +3339,24 @@
     },
     "/health/ready": {
       "get": {
+        "description": "Readiness. ``full`` (default): KB loaded + FHIR reachable + DB reachable (monitoring, alerts).\n\n``pod``: KB loaded only. This is the Kubernetes readiness probe: a pod with a KB can always\nanswer, degraded if FHIR or the DB is down (\"drafts only\" banner, persisted=false). Taking\nevery pod out of the Service during a FHIR outage would turn that degraded answer into a\nconnection error at the EHR.",
         "operationId": "ready_health_ready_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "default": "full",
+              "enum": [
+                "full",
+                "pod"
+              ],
+              "title": "Scope",
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3350,6 +3367,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Ready",

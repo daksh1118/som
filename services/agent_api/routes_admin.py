@@ -17,6 +17,7 @@ from knowledge_base.repository import KBReleaseRepository, ReleaseSummary, activ
 from services.agent_api import persistence
 from services.agent_api.deps import CurrentPrincipal
 from services.agent_api.workflow import AppState
+from services.common import metrics
 from services.common.auth import CLINICAL_ROLES, Role, can_access_patient, require_any_role
 from services.common.errors import (
     AuthorizationError,
@@ -222,6 +223,7 @@ def build_router() -> APIRouter:  # noqa: PLR0915
                 at=state.clock(),
             )
         out = ActionResponse(action_id=str(action_id), finding_id=str(finding_id), action=body.action)
+        metrics.ACTIONS.labels(action=body.action).inc()
         with contextlib.suppress(Exception):  # replay protection degrades gracefully if Redis is down
             await state.cache.set(
                 idem, out.model_dump_json(exclude={"replayed"}), state.settings.redis.idempotency_ttl_s

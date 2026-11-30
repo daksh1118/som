@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -57,3 +58,14 @@ def test_database_down_returns_unrecorded_result() -> None:
         assert r.json()["persisted"] is False
         assert BANNER_NOT_RECORDED in r.json()["banners"]
         assert r.json()["findings"]  # clinically useful result still returned
+
+
+def test_audit_shard_assignment_is_stable_and_bounded() -> None:
+    from services.agent_api import audit  # noqa: PLC0415
+
+    assert audit.shard_of("anything", 1) == 0
+    shards = {audit.shard_of(f"check-{i}", 16) for i in range(500)}
+    assert shards == set(range(16))
+    assert audit.shard_of("check-1", 16) == audit.shard_of("check-1", 16)
+    with pytest.raises(ValueError, match="between 1 and 1024"):
+        audit.configure_shards(0)

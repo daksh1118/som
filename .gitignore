@@ -25,3 +25,12 @@ web/coverage/
 web/.api-check.d.ts
 *.tsbuildinfo
 !web/.env.demo
+
+# Phase 8
+web/playwright-report/
+web/test-results/
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/environments/*.tfvars
+infra/terraform/environments/*.backend.hcl
+reports/load/

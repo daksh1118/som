@@ -1,15 +1,16 @@
 """C04 Drug–disease contraindication.
 
 Every KB drug–disease rule of every current ingredient is matched against the patient's
-active conditions (ICD-10 by category prefix per policy, so rule K25 matches K25.3; SNOMED
-exactly, TODO(terminology): subsumption). Conditions that could not be fetched →
-NOT_PERFORMED. No conditions on file → PERFORMED with a note (absence of records is not reassurance).
+active conditions (ICD-10 by category prefix per policy, so rule K25 matches K25.3; SNOMED by
+subsumption via the terminology service, or exactly when it is not configured). Terminology
+down with no cached map → PARTIAL. Conditions that could not be fetched → NOT_PERFORMED.
+No conditions on file → PERFORMED with a note (absence of records is not reassurance).
 """
 
 from __future__ import annotations
 
 from services.rule_engine.checks.base import CheckContext, ingredient_name, make_finding, med_scope, result
-from services.rule_engine.checks.helpers import active_conditions, code_matches
+from services.rule_engine.checks.helpers import active_conditions, code_matches, hierarchy_reasons
 from services.rule_engine.results import CheckCode, CheckResult, Finding
 
 CODE = CheckCode.C04
@@ -54,4 +55,4 @@ def evaluate(ctx: CheckContext) -> CheckResult:
             )
         )
     notes = [NO_CONDITIONS_NOTE] if not conds else []
-    return result(CODE, findings, scope.reasons, notes=notes)
+    return result(CODE, findings, [*scope.reasons, *hierarchy_reasons(conds)], notes=notes)

@@ -1,0 +1,46 @@
+# Authoritative load test (specification: p95 ≤ 300 ms, p99 ≤ 600 ms at 200 req/s per pod).
+# Runs k6 inside the staging cluster against the agent API Service, on the production node type,
+# with the real PostgreSQL/PgBouncer, Redis and a FHIR server loaded with the synthetic population.
+#
+#   kubectl -n som-staging create configmap som-k6 \
+#     --from-file=check_load.js=tests/load/check_load.js \
+#     --from-file=panels.json=<generated> --from-file=tokens.json=<minted test tokens>
+#   kubectl -n som-staging apply -f tests/load/k8s-job.yaml && kubectl -n som-staging logs -f job/som-k6
+#
+# PODS = number of agent-api replicas pinned for the run (HPA min = max = PODS), so the target
+# rate is 200 × PODS. The run fails (non-zero exit) if any threshold in check_load.js is missed.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: som-k6
+  labels: { app.kubernetes.io/name: som-k6 }
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: som-k6, som.health/smoke: "true" }
+    spec:
+      restartPolicy: Never
+      securityContext: { runAsNonRoot: true, runAsUser: 12345, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: k6
+          image: grafana/k6:1.4.2
+          args: ["run", "/scripts/check_load.js"]
+          env:
+            - { name: BASE_URL, value: "http://som-som-polypharmacy-api" }
+            - { name: TOKENS, value: /scripts/tokens.json }
+            - { name: PANELS, value: /scripts/panels.json }
+            - { name: PATIENTS, value: "500" }
+            - { name: PODS, value: "3" }
+            - { name: DURATION, value: "10m" }
+            - { name: SUMMARY, value: /tmp/k6-summary.json }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
+          resources:
+            requests: { cpu: "2", memory: 1Gi }
+            limits: { cpu: "4", memory: 2Gi }
+          volumeMounts:
+            - { name: scripts, mountPath: /scripts, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: scripts, configMap: { name: som-k6 } }
+        - { name: tmp, emptyDir: {} }

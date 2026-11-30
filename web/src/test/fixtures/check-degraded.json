@@ -200,7 +200,7 @@
       "status": "partial"
     }
   ],
-  "engine_version": "0.4.0",
+  "engine_version": "0.5.0",
   "findings": [
     {
       "check_code": "C02",

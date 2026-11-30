@@ -37,8 +37,14 @@ async def save_check_run(
     duration_ms: int,
     alerts: tuple[Alert, ...] = (),
     department: str | None = None,
+    idempotency: tuple[str, str] | None = None,
 ) -> None:
-    """Persist everything needed to reproduce and audit the check (incl. S7 tiers)."""
+    """Persist everything needed to reproduce and audit the check (incl. S7 tiers).
+
+    ``idempotency``: (key, request_hash) to record durably in the same transaction. The audit
+    append is the transaction's last statement, so the tenant's chain lock is held only for
+    the append and the commit (per-tenant throughput depends on it).
+    """
     session.add(
         CheckRunRow(
             id=check_run_id,
@@ -91,6 +97,16 @@ async def save_check_run(
             bundle_json=check_bundle(check_run_id, tenant_id, patient_ref, user_id, started_at, result),
         )
     )
+    if idempotency is not None:
+        session.add(
+            IdempotencyRow(
+                tenant_id=tenant_id,
+                user_id=user_id,
+                key=idempotency[0],
+                request_hash=idempotency[1],
+                check_run_id=check_run_id,
+            )
+        )
     await session.flush()
     await audit.append(
         session,
@@ -109,6 +125,7 @@ async def save_check_run(
             "findings": len(result.findings),
         },
         started_at,
+        shard_key=str(check_run_id),
     )
 
 

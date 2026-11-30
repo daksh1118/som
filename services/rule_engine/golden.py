@@ -53,6 +53,7 @@ from services.rule_engine.inputs import (
     Condition,
     DoseInstruction,
     EngineInput,
+    Hierarchy,
     MedicationEntry,
     Observation,
     PatientContext,
@@ -100,6 +101,9 @@ class GoldenCondition(_G):
     code: str
     system: str = "http://hl7.org/fhir/sid/icd-10"
     status: str = "active"
+    #: SNOMED supertypes as supplied by the terminology service (S4).
+    ancestors: tuple[str, ...] = ()
+    hierarchy: Hierarchy = Hierarchy.NOT_USED
 
 
 class GoldenPatient(_G):
@@ -269,7 +273,16 @@ def build_input(case: GoldenCase, normaliser: Normaliser) -> tuple[EngineInput, 
         conditions_available=p.conditions_available,
         pregnant=p.pregnant,
         lactating=p.lactating,
-        conditions=tuple(Condition(system=c.system, code=c.code, clinical_status=c.status) for c in p.conditions),
+        conditions=tuple(
+            Condition(
+                system=c.system,
+                code=c.code,
+                clinical_status=c.status,
+                ancestors=c.ancestors,
+                hierarchy=c.hierarchy,
+            )
+            for c in p.conditions
+        ),
         allergies=tuple(Allergy(record_id=a.id, ingredient_id=a.ingredient, allergy_class_code=a.class_code,
                                 display=a.text, verification=a.verification, criticality=a.criticality,
                                 clinical_status=a.clinical_status) for a in p.allergies),

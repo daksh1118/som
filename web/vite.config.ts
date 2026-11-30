@@ -25,6 +25,7 @@ export default defineConfig(({ mode }) => ({
   test: {
     environment: "jsdom",
     globals: true,
+    include: ["src/**/*.test.{ts,tsx}"], // e2e/ is Playwright's (npm run e2e)
     setupFiles: ["./src/test/setup.ts"],
     css: false,
     restoreMocks: true,

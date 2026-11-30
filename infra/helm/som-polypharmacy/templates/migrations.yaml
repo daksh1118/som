@@ -1,0 +1,69 @@
+{{- if .Values.migrations.enabled }}
+# Alembic migrations run as the schema owner before install/upgrade. The app itself connects as a
+# member of som_app (RLS applies) and cannot alter the schema. Additive migrations only during a
+# blue-green rollout: both colours must work against the migrated schema.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "som.fullname" . }}-migrate-{{ .Release.Revision }}
+  labels: {{- include "som.labels" . | nindent 4 }}
+    app.kubernetes.io/component: migrations
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {{- include "som.selector" . | nindent 8 }}
+        app.kubernetes.io/component: migrations
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ include "som.fullname" . }}
+      automountServiceAccountToken: false
+      securityContext: {{- include "som.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: alembic
+          image: {{ include "som.backendImage" (dict "root" . "tag" "") }}
+          command: ["alembic", "upgrade", "head"]
+          securityContext: {{- include "som.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: SOM_DATABASE__URL
+              valueFrom: { secretKeyRef: { name: {{ include "som.secretName" . }}, key: MIGRATION_DATABASE_URL } }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }
+{{- end }}
+---
+# helm test: the active Service answers liveness and pod-scope readiness (KB loaded).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "som.fullname" . }}-smoke
+  labels: {{- include "som.labels" . | nindent 4 }}
+    som.health/smoke: "true"
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  automountServiceAccountToken: false
+  securityContext: {{- include "som.podSecurityContext" . | nindent 4 }}
+  containers:
+    - name: smoke
+      image: {{ include "som.backendImage" (dict "root" . "tag" "") }}
+      securityContext: {{- include "som.containerSecurityContext" . | nindent 8 }}
+      command:
+        - python
+        - -c
+        - |
+          import json, sys, urllib.request
+          base = "http://{{ include "som.fullname" . }}-api"
+          live = urllib.request.urlopen(base + "/health/live", timeout=5).status
+          ready = json.load(urllib.request.urlopen(base + "/health/ready?scope=pod", timeout=5))
+          kb = ready["components"]["kb"]
+          print("live", live, "kb", kb["version"], "synthetic", kb["synthetic"])
+          sys.exit(0 if live == 200 and kb["ok"] and not kb["synthetic"] else 1)

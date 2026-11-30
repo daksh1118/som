@@ -15,7 +15,19 @@ import datetime as dt
 import uuid
 from typing import Any
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, MetaData, String, Text, text
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    SmallInteger,
+    String,
+    Text,
+    text,
+)
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -113,9 +125,11 @@ class AuditChainRow(AppBase):
     """``app.audit_chain``: append-only, hash-chained, tamper-evident."""
 
     __tablename__ = "audit_chain"
+    __table_args__ = (Index("ix_audit_chain_tenant_shard_seq", "tenant_id", "shard", text("seq DESC")),)
 
     seq: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     tenant_id: Mapped[str] = mapped_column(String(128))
+    shard: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
     prev_hash: Mapped[str] = mapped_column(String(64))
     entry_hash: Mapped[str] = mapped_column(String(64), unique=True)
     event_json: Mapped[dict[str, Any]] = mapped_column(JSONB)

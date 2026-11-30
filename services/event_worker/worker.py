@@ -28,6 +28,7 @@ from services.agent_api.db_models import CheckRunRow
 from services.agent_api.fhir_out import send_pending
 from services.agent_api.schemas import CheckOptions, CheckRequest, CheckResponse
 from services.agent_api.workflow import AppState, CheckWorkflow
+from services.common import metrics
 from services.common.auth import Principal, Role
 from services.common.errors import DomainError
 from services.common.hashing import pseudonymise
@@ -111,6 +112,7 @@ class EventWorker:
             fresh = True
         if not fresh:
             log.info("worker.duplicate_event", topic=event.topic.value)
+            metrics.EVENTS.labels(event=event.topic.value, outcome="duplicate").inc()
             return None
         await self._s.context.invalidate(event.tenant_id, event.patient_ref)
         baseline = await self._baseline(event.tenant_id, event.patient_ref)
@@ -124,6 +126,7 @@ class EventWorker:
             )
         except DomainError as exc:
             log.warning("worker.recheck_failed", topic=event.topic.value, problem=exc.slug)
+            metrics.EVENTS.labels(event=event.topic.value, outcome="failed").inc()
             return None
         current = snapshot(res)
         changed = new_or_worsened(baseline or {}, current)
@@ -148,6 +151,9 @@ class EventWorker:
             occurred_at=self._s.clock(),
         )
         await self._bus.publish(Topic.CHECK_COMPLETED.value, event.patient_ref, out)
+        lag = (self._s.clock() - event.occurred_at).total_seconds()
+        metrics.RECHECK_LAG.labels(event=event.topic.value).observe(max(lag, 0.0))
+        metrics.EVENTS.labels(event=event.topic.value, outcome="rechecked").inc()
         return out
 
     async def run(self) -> None:

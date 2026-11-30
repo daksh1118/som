@@ -1,0 +1,31 @@
+{{- if .Values.ingress.enabled }}
+# One origin for the SMART app and the API (ADR-0014: no CORS). /metrics and the preview Service
+# are never routed. CDS Hooks endpoints are reached by the EHR over the same TLS 1.3 ingress.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "som.fullname" . }}
+  labels: {{- include "som.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts: [{{ .Values.ingress.host | quote }}]
+      secretName: {{ .Values.ingress.tlsSecretName }}
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          {{- range $p := list "/v1" "/cds-services" "/health/live" }}
+          - path: {{ $p }}
+            pathType: Prefix
+            backend: { service: { name: {{ include "som.fullname" $ }}-api, port: { name: http } } }
+          {{- end }}
+          {{- if .Values.web.enabled }}
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: {{ include "som.fullname" . }}-web, port: { name: http } } }
+          {{- end }}
+{{- end }}

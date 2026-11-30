@@ -1,7 +1,10 @@
-# ISO 14971 hazard log (seed; Phase 8 completes the risk file)
+# ISO 14971 hazard log
 
 Severity and probability ratings are TODO(clinical-review). They need a clinical safety
-officer.
+officer. Status after Phase 8: every identified hazard has implemented risk controls and named
+verification. The risk evaluation (severity × probability, acceptability, benefit-risk) and the
+residual-risk review remain open for the clinical safety officer; the risk management plan and
+report follow from them.
 
 | ID | Hazard / hazardous situation | Cause | Risk controls implemented | Verification |
 |---|---|---|---|---|
@@ -52,3 +55,16 @@ officer.
 | H-UI-06 | Action recorded against the wrong finding or twice | Id mapping; retries | Finding row id = uuid5(check, finding), parity-tested with Python; one idempotency key per intent | `drafts.test` uuid5 parity, override test |
 | H-SEC-07 | Token theft via the launch flow | Code interception, CSRF on redirect | PKCE S256 required; random single-use state with TTL; tokens tab-scoped; no localStorage; same-origin API | `smart.test.ts` |
 | H-KB-09 | Failed activation leaves no record | Gate results rolled back with the refused activation | Failed gate results persisted in a separate transaction and shown in the release manager | `test_phase7_pg::test_failed_gates_are_recorded_and_retire_route` |
+
+## Phase 8: operations and degradation
+
+| ID | Hazard / hazardous situation | Cause | Risk controls implemented | Verification |
+|---|---|---|---|---|
+| H-OPS-01 | EHR gets connection errors instead of a degraded answer during a FHIR outage | Readiness probe tied to FHIR takes every pod out of service | Kubernetes readiness = KB loaded (`scope=pod`); full readiness monitored and alerted | `chaos/test_killed_services::test_fhir_killed` (pod readiness 200 while FHIR down) |
+| H-OPS-02 | Checks stall (or time out at the EHR) when the database or Redis is partitioned | Unbounded connect/command timeouts; repeated attempts per check | Bounded timeouts; DB and Redis circuit breakers; visible "not recorded" banner | `::test_baseline_all_up_db_down` (< 1 s with DB down), `::test_redis_killed`, `unit/test_breaker` |
+| H-OPS-03 | Background rechecks silently stop | Event worker never loaded the KB in database mode; cache outage aborted the handler | Shared KB start-up (`start_kb`); cache invalidation failure degrades; worker readiness = KB loaded | `unit/test_ops`, `unit/test_worker` |
+| H-OPS-04 | Results not recorded under load (audit and reproducibility gap) | Pool saturation tripped the DB breaker; per-tenant audit lock serialisation | Breaker opens only on connectivity failures; sharded audit chains + index; pool sizing rule; alert `SomChecksNotRecorded` | `unit/test_breaker`, `integration::test_sharded_chains_*`, load-test report |
+| H-OPS-05 | Condition-based checks miss a broader KB rule | SNOMED subsumption unavailable (terminology down, no cached map) | Cached maps + banner; exact-only matching reported as PARTIAL (C04/C06/C08) | golden `C04-022..024`, `unit/test_terminology`, `::test_terminology_killed` |
+| H-OPS-06 | Synthetic KB serves real patients after a deployment error | Misconfiguration | Production interlocks (existing) + `helm test` fails on a synthetic KB + critical alert | Helm smoke test, alert `SomSyntheticKBInProduction` |
+| H-OPS-07 | PHI leaks through observability | Instrumentation adds URL/statement attributes; identifiers in labels | Closed-vocabulary labels; collector attribute scrubbing; log pipeline drops identifier-like lines | `unit/test_metrics`, `infra/observability/*` |
+| H-OPS-08 | Wrong version serves clinicians after a deployment | Faulty release | Blue-green with preview Service and smoke test before switching; instant switch back | Helm chart, runbook |

@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      load_rate:
+        description: "k6 arrival rate (req/s) for the CI load job"
+        default: "50"
 
 permissions:
   contents: read
@@ -38,6 +43,8 @@ jobs:
         run: |
           uv run python scripts/export_openapi.py --check
           uv run python scripts/export_ui_fixtures.py --check
+      - name: Grafana dashboards drift (dashboards as code)
+        run: uv run python scripts/build_dashboards.py --check
 
   web:
     runs-on: ubuntu-24.04
@@ -88,9 +95,9 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with: { python-version: "3.12", enable-cache: true }
       - run: uv sync --locked
-      - name: Unit, property, golden and integration tests (coverage gate)
+      - name: Unit, property, golden, contract (incl. Schemathesis) and integration tests (coverage gate)
         run: >-
-          uv run pytest
+          uv run pytest -m "not chaos"
           --cov --cov-branch --cov-report=term --cov-report=xml --cov-report=json
           --cov-fail-under=90
           --junitxml=reports/junit.xml
@@ -98,9 +105,9 @@ jobs:
         run: uv run python scripts/coverage_gate.py coverage.json
       - name: Latency budgets (uninstrumented)
         run: uv run pytest -m perf -p no:cov -q -s
+      - name: Schemathesis, deeper run (200 examples per operation)
+        run: SOM_FUZZ_EXAMPLES=200 uv run pytest tests/contract/test_openapi_fuzz.py -p no:cov -q
       # The golden suite (tests/golden) also runs as the mandatory KB activation gate (som-kb activate).
-      # Phase 3+: Schemathesis against the OpenAPI document.
-      # Phase 8 : k6 load tests and chaos tests.
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -109,8 +116,116 @@ jobs:
             reports/
             coverage.xml
 
+  chaos:
+    # Degradation matrix against real processes: the API process with FHIR, terminology, LLM and
+    # Redis processes SIGKILLed mid-run (tests/chaos/test_killed_services.py).
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12", enable-cache: true }
+      - run: uv sync --locked
+      - name: Chaos tests (kill LLM, terminology, FHIR, Redis; KB not loaded; DB down)
+        run: uv run pytest -m chaos -p no:cov -v
+
+  e2e:
+    # Real browser: SMART EHR launch (PKCE) against a fake authorization server → real API →
+    # rendered results; axe-core with real layout (colour contrast) and 320 px reflow.
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16.6
+        env: { POSTGRES_USER: som, POSTGRES_PASSWORD: som, POSTGRES_DB: som_e2e }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U som" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      SOM_E2E_DATABASE_URL: postgresql+asyncpg://som:som@localhost:5432/som_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12", enable-cache: true }
+      - run: uv sync --locked
+      - uses: actions/setup-node@v4
+        with: { node-version: "22.16.0", cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci --no-audit
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Playwright end-to-end
+        run: npm run e2e
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: playwright-report, path: web/playwright-report }
+
+  load:
+    # k6 open-model load test against a multi-worker API process with PostgreSQL (RLS, audit chain).
+    # A shared 4-vCPU runner also hosts the database, the fakes and k6, so this gate runs at a
+    # reduced rate. The 200 req/s-per-pod target is enforced by the staging Job (tests/load/k8s-job.yaml).
+    runs-on: ubuntu-24.04
+    needs: [test]
+    services:
+      postgres:
+        image: postgres:16.6
+        env: { POSTGRES_USER: som, POSTGRES_PASSWORD: som, POSTGRES_DB: som_load }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U som" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: { python-version: "3.12", enable-cache: true }
+      - run: uv sync --locked
+      - uses: grafana/setup-k6-action@v1
+        with: { k6-version: "1.4.2" }
+      - name: k6 (thresholds p95 < 300 ms, p99 < 600 ms, errors < 0.1 %, no unsafe "no problems")
+        run: >-
+          uv run python -m tests.load.run_local --k6 "$(which k6)"
+          --rate "${{ inputs.load_rate || '50' }}" --duration 60 --warmup 10 --workers 2 --fhir-workers 1
+          --db-url postgresql+asyncpg://som:som@localhost:5432/som_load --label ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: load-report, path: reports/load/ }
+
+  infra:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with: { version: v3.16.3 }
+      - name: Helm lint + render (production values with placeholders)
+        run: |
+          helm lint infra/helm/som-polypharmacy
+          helm template som infra/helm/som-polypharmacy \
+            --set image.registry=registry.example.in --set agentApi.colors.green.enabled=true \
+            > /tmp/rendered.yaml
+      - name: kubeconform (Kubernetes 1.30 schemas; CRDs from the datree catalogue)
+        run: |
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar xz
+          ./kubeconform -strict -summary -kubernetes-version 1.30.0 \
+            -schema-location default \
+            -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' \
+            /tmp/rendered.yaml
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.9.8 }
+      - name: Terraform fmt / validate (no backend)
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive -diff
+          terraform init -backend=false -input=false
+          terraform validate
+      - name: Trivy misconfiguration scan (Helm render, Terraform, Dockerfiles)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: config
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          skip-dirs: web/node_modules
+
   sbom-and-image:
-    needs: [lint, test, web]
+    needs: [lint, test, web, chaos, e2e, infra]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -123,16 +238,29 @@ jobs:
       - run: uv sync --locked
       - name: CycloneDX SBOM (Python environment)
         run: uv run cyclonedx-py environment .venv --output-format JSON --output-file sbom.cdx.json
-      - name: Build image
-        run: docker build -f infra/docker/Dockerfile -t som-polypharmacy:${{ github.sha }} .
-      - name: Trivy image scan (fail on HIGH/CRITICAL)
+      - name: Build images (backend, web)
+        run: |
+          docker build -f infra/docker/Dockerfile -t som-polypharmacy:${{ github.sha }} .
+          docker build -f infra/docker/web.Dockerfile -t som-polypharmacy-web:${{ github.sha }} .
+      - name: Container smoke test (non-root, no synthetic fixture shipped)
+        run: |
+          test "$(docker run --rm --entrypoint id som-polypharmacy:${{ github.sha }} -u)" = "10001"
+          ! docker run --rm --entrypoint ls som-polypharmacy:${{ github.sha }} /app/knowledge_base/fixtures
+      - name: Trivy image scan — backend (fail on HIGH/CRITICAL)
         uses: aquasecurity/trivy-action@0.28.0
         with:
           image-ref: som-polypharmacy:${{ github.sha }}
           severity: HIGH,CRITICAL
           exit-code: "1"
           ignore-unfixed: true
+      - name: Trivy image scan — web (fail on HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: som-polypharmacy-web:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+          ignore-unfixed: true
       - uses: actions/upload-artifact@v4
         with: { name: sbom, path: sbom.cdx.json }
-      # NOT YET ENABLED: push + cosign keyless signing on main. Added once the image
-      # registry (Indian region) is chosen; see docs/phase-reports/phase-1.md → decisions.
+      # NOT YET ENABLED: push + cosign keyless signing on main, and blue-green deploy to staging.
+      # Both need the image registry (Indian region) and cluster decisions (Phase 8 report).

@@ -1,0 +1,11 @@
+# Copy to production.tfvars (git-ignored values only; no secrets belong in tfvars).
+environment = "production"
+region      = "ap-south-1"
+azs         = ["ap-south-1a", "ap-south-1b", "ap-south-1c"]
+admin_cidrs = [] # private endpoint only; operators use the bastion/SSM
+
+api_nodes = { min = 3, max = 12, desired = 3 }
+
+# TODO(decision): sizing after the staging load test (200 checks/s per pod target).
+db_instance_class = "db.r7g.xlarge"
+redis_node_type   = "cache.r7g.large"

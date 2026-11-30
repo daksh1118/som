@@ -1,7 +1,8 @@
 # IEC 62304 traceability matrix (living document)
 
 Requirement ids: `SPEC-*` cite sections of the specification (`prompt.md`). The SRS
-(Phase 8) will assign formal `SRS-*` ids and this table will be re-keyed.
+(`docs/srs.md`, Phase 8) assigns formal `SRS-*` ids, each with its source section and
+verification; the rows below give the design and code for the same requirements.
 
 | Requirement | Design | Code | Tests |
 |---|---|---|---|
@@ -123,3 +124,17 @@ Requirement ids: `SPEC-*` cite sections of the specification (`prompt.md`). The 
 | SPEC-S2 doctor confirms extracted drafts (UI) | ADR-0012, ADR-0014 | `FreeTextExtract.tsx`, `lib/drafts.rowFromExtracted` | `PrescriptionPanel.test` free text, `drafts.test` |
 | SPEC-S4.5 clinician selects among candidates (UI) | ADR-0005, ADR-0014 | `DraftOrderEditor.MappingStatus` | `PrescriptionPanel.test` candidate selection |
 | API contract stays in sync with the UI | ADR-0014 | `scripts/export_openapi.py`, `scripts/export_ui_fixtures.py`, `npm run api:check` | CI `lint` + `web` jobs |
+
+## Phase 8: operations, degradation, performance, compliance
+
+| Requirement | Design | Code | Tests |
+|---|---|---|---|
+| SRS-F04 / SRS-S03 Terminology down → cached maps + warning | ADR-0015 §1 | `context/terminology.py`, `checks/helpers.hierarchy_reasons`, workflow S4 | `unit/test_terminology` (25), golden `C04-022..024`, `chaos/test_killed_services::test_terminology_killed` |
+| SRS-S03 Kill LLM, terminology, FHIR (+ Redis, DB, KB) and assert degradation | ADR-0015 §2–3 | `common/breaker.py`, `context/cache.redis_client`, `common/db.create_engine` | `chaos/test_killed_services` (6 rows, real processes), `unit/test_breaker` |
+| SRS-P01 p95/p99 at 200 req/s per pod | ADR-0015 §5 | `agent_api/serve.py`, `tests/load/*` | k6 `check_load.js` (CI reduced rate; staging Job authoritative) — target not yet demonstrated |
+| SRS-P05 HPA, PDB, probes, blue-green | ADR-0015 §3, §7 | `infra/helm/som-polypharmacy` | CI `infra` job (helm lint/template, kubeconform), `helm test` |
+| SPEC-OBS Prometheus metrics, Grafana, Loki, OTel | ADR-0015 §8 | `common/metrics.py`, `common/ops_server.py`, `scripts/build_dashboards.py`, `infra/observability` | `unit/test_metrics`, `unit/test_ops`, dashboards drift check |
+| SRS-SEC04 Audit chains at load (sharded) | ADR-0015 §4 | `agent_api/audit.py`, migration 0005 | `integration/test_app_pg::test_sharded_chains_*`, `unit/test_persistence_units::test_audit_shard_*` |
+| SRS-SEC07 Indian region only | — | `infra/terraform/variables.tf` | `terraform validate` (CI) |
+| SPEC-QA Schemathesis fuzzing of the OpenAPI | — | — | `contract/test_openapi_fuzz` (every operation; no 5xx except documented 503; problem+json; no input echo) |
+| SRS-F11 SMART launch end to end in a browser | ADR-0014 | `tests/chaos/fakes.smart_app`, `tests/e2e/stack.py` | `web/e2e/smart-launch.spec.ts` (Playwright: launch, live check, axe with contrast, 320 px reflow, forged state, override) |

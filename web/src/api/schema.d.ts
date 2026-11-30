@@ -113,7 +113,15 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Ready */
+        /**
+         * Ready
+         * @description Readiness. ``full`` (default): KB loaded + FHIR reachable + DB reachable (monitoring, alerts).
+         *
+         *     ``pod``: KB loaded only. This is the Kubernetes readiness probe: a pod with a KB can always
+         *     answer, degraded if FHIR or the DB is down ("drafts only" banner, persisted=false). Taking
+         *     every pod out of the Service during a FHIR outage would turn that degraded answer into a
+         *     connection error at the EHR.
+         */
         get: operations["ready_health_ready_get"];
         put?: never;
         post?: never;
@@ -1812,7 +1820,9 @@ export interface operations {
     };
     ready_health_ready_get: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: "full" | "pod";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1826,6 +1836,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadinessReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

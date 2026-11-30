@@ -83,6 +83,20 @@ def test_persist_get_replay_conflict(client: tuple[TestClient, FakeFHIR]) -> Non
     assert tc.get(f"/v1/checks/{uuid.uuid4()}").status_code == 404
 
 
+def test_replay_and_conflict_when_redis_lost_the_key(client: tuple[TestClient, FakeFHIR]) -> None:
+    """Redis miss + key already in the DB: the unique constraint still yields a replay or a 409."""
+    tc, _ = client
+    state = tc.app.state.som  # type: ignore[attr-defined]
+    h = key()
+    req = body(draft("d1", "Synaspirin 75"))
+    first = tc.post("/v1/checks", json=req, headers=h).json()
+    state.cache._data.clear()  # Redis restarted without persistence (InMemoryCache stands in)
+    again = tc.post("/v1/checks", json=req, headers=h).json()
+    assert again["replayed"] is True and again["id"] == first["id"] and again["persisted"] is True
+    state.cache._data.clear()
+    assert tc.post("/v1/checks", json=body(draft("d1", "Synfarin 5")), headers=h).status_code == 409
+
+
 def test_rls_isolates_tenants(client: tuple[TestClient, FakeFHIR]) -> None:
     tc, _ = client
     res = tc.post("/v1/checks", json=body(draft("d1", "Synaspirin 75")), headers=key()).json()
@@ -222,3 +236,29 @@ async def test_outbox_failure_is_retried_later(client: tuple[TestClient, FakeFHI
         assert await send_pending(s, broken, now=AS_OF) == 0
         pending = (await s.scalars(select(FhirOutboxRow).where(FhirOutboxRow.sent_at.is_(None)))).all()
         assert pending and all(p.attempts >= 1 and p.last_error for p in pending)
+
+
+async def test_sharded_chains_verify_and_detect_tampering(owner_engine: AsyncEngine) -> None:
+    factory = async_sessionmaker(owner_engine, expire_on_commit=False)
+    tenant = f"shard-{uuid.uuid4().hex[:8]}"
+    audit.configure_shards(4)
+    try:
+        for i in range(24):
+            async with factory() as s, s.begin():
+                await audit.append(s, tenant, {"type": "test", "n": i}, AS_OF, shard_key=f"k{i}")
+    finally:
+        audit.configure_shards(1)
+    async with factory() as s, s.begin():
+        report = await audit.verify_chain(s, tenant)
+        assert report.valid and report.entries == 24 and report.shards == 4
+    async with factory() as s, s.begin():  # move one entry into another chain
+        await s.execute(text("SET LOCAL session_replication_role = replica"))
+        await s.execute(
+            text(
+                "UPDATE app.audit_chain SET shard = (shard + 1) % 4 "
+                "WHERE tenant_id = :t AND event_json->>'n' = '5'"
+            ),
+            {"t": tenant},
+        )
+    async with factory() as s, s.begin():
+        assert not (await audit.verify_chain(s, tenant)).valid

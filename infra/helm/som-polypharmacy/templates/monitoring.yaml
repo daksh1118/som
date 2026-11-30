@@ -1,0 +1,43 @@
+{{- if .Values.monitoring.serviceMonitor }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "som.fullname" . }}
+  labels: {{- include "som.labels" . | nindent 4 }}
+spec:
+  selector:   # only Services that expose /metrics (agent API, worker ops); never web or preview
+    matchLabels: {{- include "som.selector" . | nindent 6 }}
+      som.health/metrics: "true"
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+    - port: ops
+      path: /metrics
+      interval: 15s
+---
+{{- end }}
+{{- if .Values.monitoring.prometheusRule }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "som.fullname" . }}
+  labels: {{- include "som.labels" . | nindent 4 }}
+spec:
+{{ .Files.Get "files/prometheus-rules.yaml" | indent 2 }}
+---
+{{- end }}
+{{- if .Values.monitoring.grafanaDashboards }}
+{{- range $path, $_ := .Files.Glob "files/dashboards/*.json" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "som.fullname" $ }}-dashboard-{{ base $path | trimSuffix ".json" }}
+  labels: {{- include "som.labels" $ | nindent 4 }}
+    grafana_dashboard: "1"
+data:
+  {{ base $path }}: |-
+{{ $.Files.Get $path | indent 4 }}
+---
+{{- end }}
+{{- end }}

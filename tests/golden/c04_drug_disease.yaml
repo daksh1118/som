@@ -58,3 +58,11 @@ cases:
   - {id: C04-021, title: "Likely-active NSAID is checked", author: claude-code, reviewer: TODO(clinical-review), check: C04, tags: [positive, reconciliation, pregnancy],
      patient: {age: 30, pregnant: true, conditions: [{code: K25}]}, meds: [{id: m1, text: Synbrufen 400, label: likely_active}],
      expect: {status: performed, findings: [{kind: drug_disease, ingredients: [ing.ibuprofen], meds: [m1], severity: major}]}}
+  - {id: C04-022, title: "Terminology down, no cached map — PARTIAL, exact ICD-10 match still found", author: claude-code, reviewer: TODO(clinical-review), check: C04, tags: [degradation, coding],
+     patient: {conditions: [{code: K25}, {code: "22298006", system: "http://snomed.info/sct", hierarchy: unavailable}]}, meds: [{id: m1, text: Synbrufen 400}],
+     expect: {status: partial, reasons_contain: ["SNOMED hierarchy unavailable for 1 condition"], findings: [{kind: drug_disease, ingredients: [ing.ibuprofen], meds: [m1], severity: major}]}}
+  - {id: C04-023, title: "Terminology down, cached map used — performed (warning is a response banner)", author: claude-code, reviewer: TODO(clinical-review), check: C04, tags: [degradation, coding],
+     patient: {conditions: [{code: "22298006", system: "http://snomed.info/sct", hierarchy: cached, ancestors: ["64572001"]}]}, meds: [{id: m1, text: Synbrufen 400}],
+     expect: {status: performed}}
+  - {id: C04-024, title: "Hierarchy unavailable but no medicine has a drug–disease rule — performed", author: claude-code, reviewer: TODO(clinical-review), check: C04, tags: [negative, degradation],
+     patient: {conditions: [{code: "22298006", system: "http://snomed.info/sct", hierarchy: unavailable}]}, meds: [{id: m1, text: Synthamol 500}], expect: {status: performed}}

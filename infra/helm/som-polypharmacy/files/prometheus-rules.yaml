@@ -1,0 +1,134 @@
+groups:
+  - name: som.recording
+    interval: 30s
+    rules:
+      - record: som:check_latency_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(som_check_duration_seconds_bucket{trigger=~"rest|cds"}[5m])))
+      - record: som:check_latency_seconds:p99_5m
+        expr: histogram_quantile(0.99, sum by (le) (rate(som_check_duration_seconds_bucket{trigger=~"rest|cds"}[5m])))
+      - record: som:http_error_ratio:rate5m
+        expr: |
+          sum(rate(som_http_requests_total{status="5xx"}[5m]))
+          / clamp_min(sum(rate(som_http_requests_total[5m])), 1e-9)
+      - record: som:http_error_ratio:rate1h
+        expr: |
+          sum(rate(som_http_requests_total{status="5xx"}[1h]))
+          / clamp_min(sum(rate(som_http_requests_total[1h])), 1e-9)
+      - record: som:check_not_performed_ratio:rate15m
+        expr: |
+          sum(rate(som_check_results_total{status="not_performed"}[15m]))
+          / clamp_min(sum(rate(som_check_results_total[15m])), 1e-9)
+
+  - name: som.slo
+    rules:
+      # Specification: synchronous check p95 ≤ 300 ms, p99 ≤ 600 ms (LLM excluded).
+      - alert: SomCheckLatencyP95High
+        expr: som:check_latency_seconds:p95_5m > 0.3
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Check latency p95 above 300 ms
+          runbook: docs/operations/runbook.md#latency
+      - alert: SomCheckLatencyP99High
+        expr: som:check_latency_seconds:p99_5m > 0.6
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: Check latency p99 above 600 ms
+          runbook: docs/operations/runbook.md#latency
+      # Availability 99.9 %: multi-window burn-rate alert (fast burn: 2 % of the 30-day budget in 1 h).
+      - alert: SomErrorBudgetFastBurn
+        expr: som:http_error_ratio:rate5m > (14.4 * 0.001) and som:http_error_ratio:rate1h > (14.4 * 0.001)
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: 5xx ratio is burning the 99.9 % availability budget fast
+          runbook: docs/operations/runbook.md#errors
+
+  - name: som.safety
+    rules:
+      - alert: SomKBNotLoaded
+        expr: min(som_kb_loaded) == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: A pod has no knowledge base loaded — checks answer "Medication safety check unavailable"
+          runbook: docs/operations/runbook.md#kb-not-loaded
+      - alert: SomSyntheticKBInProduction
+        expr: max(som_kb_synthetic) == 1
+        for: 0m
+        labels: { severity: critical }
+        annotations:
+          summary: The SYNTHETIC knowledge base is loaded — NOT FOR CLINICAL USE
+          runbook: docs/operations/runbook.md#synthetic-kb
+      - alert: SomChecksNotRecorded
+        expr: sum(rate(som_degradations_total{dependency="db",mode=~"not_persisted|circuit_open"}[5m])) > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: Check results are not being recorded (audit and reproducibility gap)
+          runbook: docs/operations/runbook.md#db-down
+      - alert: SomChecksNotPerformedHigh
+        expr: som:check_not_performed_ratio:rate15m > 0.2
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: More than 20 % of individual checks are NOT_PERFORMED (missing data or a dependency)
+          runbook: docs/operations/runbook.md#not-performed
+
+  - name: som.dependencies
+    rules:
+      - alert: SomFHIRDegraded
+        expr: sum(rate(som_degradations_total{dependency="fhir"}[5m])) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: Patient history unavailable — checks run on draft orders only
+          runbook: docs/operations/runbook.md#fhir-down
+      - alert: SomTerminologyDegraded
+        expr: sum(rate(som_degradations_total{dependency="terminology"}[10m])) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Terminology service down — cached SNOMED maps or exact matching in use
+          runbook: docs/operations/runbook.md#terminology-down
+      - alert: SomCacheBypassed
+        expr: sum(rate(som_degradations_total{dependency="cache"}[5m])) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Redis unavailable — cache bypassed (higher FHIR load and latency)
+          runbook: docs/operations/runbook.md#redis-down
+      - alert: SomLLMFallbackHigh
+        expr: |
+          sum(rate(som_explanations_total{reason="llm_unavailable"}[15m]))
+          / clamp_min(sum(rate(som_explanations_total[15m])), 1e-9) > 0.5
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Most explanations are template fallbacks — the LLM is unavailable
+          runbook: docs/operations/runbook.md#llm-down
+      - alert: SomVerifierRejectionsHigh
+        expr: |
+          sum(rate(som_explanations_total{reason="verifier_rejected"}[1h]))
+          / clamp_min(
+              sum(rate(som_explanations_total{source="llm"}[1h]))
+              + sum(rate(som_explanations_total{reason="verifier_rejected"}[1h])), 1e-9) > 0.2
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: The verifier rejects over 20 % of LLM explanations (model drift or prompt regression)
+          runbook: docs/operations/runbook.md#verifier
+      - alert: SomExplanationLatencyHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(som_explanation_duration_seconds_bucket{source="llm"}[10m]))) > 3
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: LLM explanation p95 above 3 s
+      - alert: SomRecheckLagHigh
+        expr: histogram_quantile(0.95, sum by (le) (rate(som_recheck_lag_seconds_bucket[10m]))) > 10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: Background recheck p95 above 10 s after the event
+          runbook: docs/operations/runbook.md#recheck-lag
