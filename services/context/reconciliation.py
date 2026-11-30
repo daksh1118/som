@@ -120,10 +120,10 @@ def _when(i: _Classified) -> tuple[dt.datetime, str]:
     return (i.record.date or _EPOCH, i.record.reference)
 
 
-def reconcile(
+def _groups(
     records: list[MedRecord], normaliser: Normaliser, as_of: dt.datetime, grace_days: Decimal
-) -> tuple[MedicationEntry, ...]:
-    """Records → one labelled :class:`MedicationEntry` per medicine (sorted by entry id)."""
+) -> list[list[_Classified]]:
+    """Normalise, classify and group records into one list per medicine (steps 1–2)."""
     classified = [
         _Classified(r, normaliser.resolve(text=r.text, code=r.code), classify(r, as_of, grace_days)) for r in records
     ]
@@ -136,31 +136,93 @@ def reconcile(
     groups: defaultdict[str, list[_Classified]] = defaultdict(list)
     for c in classified:
         groups[_group_key(c, product_by_ingredients)].append(c)
+    return list(groups.values())
 
-    entries: list[MedicationEntry] = []
-    for items in groups.values():
-        activity, evidence = label(items)
-        positive = [i for i in items if i.evidence is Evidence.POSITIVE]
-        representative = max(positive or items, key=_when)
-        # Dosage: latest request, else latest statement, else latest dispense.
-        dosage_src = (
-            max((i for i in items if i.record.source == "request"), key=_when, default=None)
-            or max((i for i in items if i.record.source == "statement"), key=_when, default=None)
-            or max(items, key=_when)
-        )
-        best = next((i for i in sorted(items, key=_when, reverse=True) if i.result.resolved), representative)
-        rec = representative.record
-        entries.append(
-            MedicationEntry(
-                entry_id=rec.reference,
-                display=rec.text or rec.code or rec.reference,
-                activity=activity,
-                evidence=evidence,
-                resolution=best.result.status,
-                product_id=best.result.product_id,
-                components=best.result.components,
-                route=dosage_src.record.route or "unknown",  # never assume oral
-                dosage=dosage_src.record.dosage,
-            )
-        )
+
+def _entry(items: list[_Classified]) -> MedicationEntry:
+    """One labelled entry for a group (step 3)."""
+    activity, evidence = label(items)
+    positive = [i for i in items if i.evidence is Evidence.POSITIVE]
+    representative = max(positive or items, key=_when)
+    # Dosage: latest request, else latest statement, else latest dispense.
+    dosage_src = (
+        max((i for i in items if i.record.source == "request"), key=_when, default=None)
+        or max((i for i in items if i.record.source == "statement"), key=_when, default=None)
+        or max(items, key=_when)
+    )
+    best = next((i for i in sorted(items, key=_when, reverse=True) if i.result.resolved), representative)
+    rec = representative.record
+    return MedicationEntry(
+        entry_id=rec.reference,
+        display=rec.text or rec.code or rec.reference,
+        activity=activity,
+        evidence=evidence,
+        resolution=best.result.status,
+        product_id=best.result.product_id,
+        components=best.result.components,
+        route=dosage_src.record.route or "unknown",  # never assume oral
+        dosage=dosage_src.record.dosage,
+    )
+
+
+def reconcile(
+    records: list[MedRecord], normaliser: Normaliser, as_of: dt.datetime, grace_days: Decimal
+) -> tuple[MedicationEntry, ...]:
+    """Records → one labelled :class:`MedicationEntry` per medicine (sorted by entry id)."""
+    entries = [_entry(items) for items in _groups(records, normaliser, as_of, grace_days)]
     return tuple(sorted(entries, key=lambda e: e.entry_id))
+
+
+@dataclass(frozen=True, slots=True)
+class TimelineRecord:
+    """One source record of a medicine, as S5 classified it (for the medication timeline)."""
+
+    source: str
+    reference: str
+    status: str
+    date: dt.datetime | None
+    validity_end: dt.datetime | None
+    days_supply: Decimal | None
+    #: Dispense coverage end (handed over + days supply + grace), when computable.
+    covered_until: dt.datetime | None
+    classification: Evidence
+
+
+@dataclass(frozen=True, slots=True)
+class TimelineItem:
+    """A reconciled medicine with the records its label rests on (records oldest first)."""
+
+    entry: MedicationEntry
+    records: tuple[TimelineRecord, ...]
+
+
+def timeline(
+    records: list[MedRecord], normaliser: Normaliser, as_of: dt.datetime, grace_days: Decimal
+) -> tuple[TimelineItem, ...]:
+    """Same grouping and labels as :func:`reconcile`, plus each group's dated records.
+
+    ``covered_until`` uses the same grace period as the label, so the timeline shows
+    exactly the evidence window the label was computed from.
+    """
+    out = []
+    for items in _groups(records, normaliser, as_of, grace_days):
+        recs = []
+        for i in sorted(items, key=_when):
+            r = i.record
+            covered = None
+            if r.source == "dispense" and r.date is not None and r.days_supply is not None:
+                covered = r.date + dt.timedelta(days=float(r.days_supply + grace_days))
+            recs.append(
+                TimelineRecord(
+                    source=r.source,
+                    reference=r.reference,
+                    status=r.status,
+                    date=r.date,
+                    validity_end=r.validity_end,
+                    days_supply=r.days_supply,
+                    covered_until=covered,
+                    classification=i.evidence,
+                )
+            )
+        out.append(TimelineItem(entry=_entry(items), records=tuple(recs)))
+    return tuple(sorted(out, key=lambda t: t.entry.entry_id))

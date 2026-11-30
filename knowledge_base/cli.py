@@ -22,7 +22,7 @@ import uuid
 from pathlib import Path
 
 from knowledge_base.loader import load_bundle_from_directory
-from knowledge_base.repository import KBReleaseRepository
+from knowledge_base.repository import KBReleaseRepository, activate_recording_failures
 from knowledge_base.schemas import BUNDLE_SCHEMA_PATH, render_bundle_schema
 from services.common.auth import Principal, Role
 from services.common.config import get_settings
@@ -78,21 +78,23 @@ async def _db_command(args: argparse.Namespace) -> int:
     factory = session_factory(engine)
     repo = KBReleaseRepository(allow_synthetic=settings.kb.allow_synthetic)
     try:
+        if args.command == "activate":
+            # The golden clinical suite is a mandatory activation gate (no flag disables it).
+            from services.rule_engine.golden import GoldenSuiteGate  # noqa: PLC0415 (heavy import)
+            from services.rule_engine.policy import load_policy  # noqa: PLC0415
+
+            gate = GoldenSuiteGate(settings.kb.golden_suite_dir, load_policy(), settings.kb.golden_min_cases_per_check)
+            results = await activate_recording_failures(
+                repo, factory, uuid.UUID(args.release_id), _principal(args), gates=[gate]
+            )
+            print(json.dumps({"activated": args.release_id,  # noqa: T201
+                              "gates": [{"gate": r.gate, "detail": r.detail} for r in results]}))
+            return 0
         async with transaction(factory) as session:
             if args.command == "import":
                 bundle = load_bundle_from_directory(Path(args.path))
                 rid = await repo.import_bundle(session, bundle, _principal(args))
                 print(json.dumps({"release_id": str(rid), "status": "draft", "checksum": bundle.checksum}))  # noqa: T201
-            elif args.command == "activate":
-                # The golden clinical suite is a mandatory activation gate (no flag disables it).
-                from services.rule_engine.golden import GoldenSuiteGate  # noqa: PLC0415 (heavy import)
-                from services.rule_engine.policy import load_policy  # noqa: PLC0415
-
-                gate = GoldenSuiteGate(settings.kb.golden_suite_dir, load_policy(),
-                                       settings.kb.golden_min_cases_per_check)
-                results = await repo.activate(session, uuid.UUID(args.release_id), _principal(args), gates=[gate])
-                print(json.dumps({"activated": args.release_id,  # noqa: T201
-                                  "gates": [{"gate": r.gate, "detail": r.detail} for r in results]}))
             elif args.command == "retire":
                 await repo.retire(session, uuid.UUID(args.release_id), _principal(args))
                 print(json.dumps({"retired": args.release_id}))  # noqa: T201

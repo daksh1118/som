@@ -22,7 +22,7 @@ from sqlalchemy import text
 from knowledge_base.memory import InMemoryKB
 from knowledge_base.registry import KBRegistry, ReleaseWatcher
 from knowledge_base.repository import KBReleaseRepository
-from services.agent_api import cds_hooks, persistence, routes_admin
+from services.agent_api import cds_hooks, persistence, routes_admin, routes_ui
 from services.agent_api.deps import get_principal
 from services.agent_api.schemas import CheckRequest, CheckResponse, ExtractRequest, NormalizeRequest, ReadinessReport
 from services.agent_api.workflow import AppState, CheckWorkflow
@@ -160,6 +160,7 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
     install_problem_handlers(app)
     app.include_router(cds_hooks.build_router())
     app.include_router(routes_admin.build_router())
+    app.include_router(routes_ui.build_router())
 
     @app.get("/health/live", tags=["health"])
     async def live() -> dict[str, str]:

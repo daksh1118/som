@@ -1,0 +1,104 @@
+{
+  "checks": [
+    {
+      "code": "C01",
+      "name": "Therapeutic duplication"
+    },
+    {
+      "code": "C02",
+      "name": "Drug–drug interaction"
+    },
+    {
+      "code": "C03",
+      "name": "Drug–allergy"
+    },
+    {
+      "code": "C04",
+      "name": "Drug–disease contraindication"
+    },
+    {
+      "code": "C05",
+      "name": "Renal dose check"
+    },
+    {
+      "code": "C06",
+      "name": "Hepatic dose check"
+    },
+    {
+      "code": "C07",
+      "name": "Dose-range check"
+    },
+    {
+      "code": "C08",
+      "name": "Older-adult criteria"
+    },
+    {
+      "code": "C09",
+      "name": "Anticholinergic burden"
+    },
+    {
+      "code": "C10",
+      "name": "QT-prolongation burden"
+    },
+    {
+      "code": "C11",
+      "name": "Lab–drug checks"
+    },
+    {
+      "code": "C12",
+      "name": "Pregnancy / lactation"
+    },
+    {
+      "code": "C13",
+      "name": "Antimicrobial stewardship"
+    },
+    {
+      "code": "C14",
+      "name": "Polypharmacy burden"
+    }
+  ],
+  "engine_version": "0.4.0",
+  "languages": [
+    "en",
+    "hi",
+    "hinglish"
+  ],
+  "override_reasons": [
+    {
+      "code": "benefit-outweighs-risk",
+      "display": "Benefit outweighs risk for this patient",
+      "requires_comment": false
+    },
+    {
+      "code": "already-aware-monitoring",
+      "display": "Aware; patient is being monitored",
+      "requires_comment": false
+    },
+    {
+      "code": "dose-adjusted",
+      "display": "Dose already adjusted",
+      "requires_comment": false
+    },
+    {
+      "code": "patient-tolerated-before",
+      "display": "Patient has tolerated this combination before",
+      "requires_comment": false
+    },
+    {
+      "code": "not-current-medicine",
+      "display": "Listed medicine is not actually current",
+      "requires_comment": false
+    },
+    {
+      "code": "alert-not-applicable",
+      "display": "Alert not applicable to this patient",
+      "requires_comment": false
+    },
+    {
+      "code": "other",
+      "display": "Other (comment required)",
+      "requires_comment": true
+    }
+  ],
+  "policy_version": "0.4.0"
+}

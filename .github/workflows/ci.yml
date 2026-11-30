@@ -34,6 +34,39 @@ jobs:
         run: uv run som-kb schema --check
       - name: Synthetic KB bundle validates
         run: uv run som-kb validate knowledge_base/fixtures/synthetic_v1
+      - name: Web app API contract drift (OpenAPI document + backend-generated UI fixtures)
+        run: |
+          uv run python scripts/export_openapi.py --check
+          uv run python scripts/export_ui_fixtures.py --check
+
+  web:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22.16.0", cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci --no-audit
+      - name: Generated API types match web/openapi.json
+        run: npm run api:check
+      - name: ESLint (strict type-checked + jsx-a11y strict)
+        run: npm run lint
+      - name: TypeScript strict
+        run: npm run typecheck
+      - name: Vitest (RTL + MSW + axe-core; coverage gate)
+        run: npm run test:coverage
+      - name: Production build (no mock code)
+        run: |
+          npm run build
+          ! grep -l "setupWorker\|mockServiceWorker" dist/assets/*.js
+      - name: npm audit (runtime dependencies, high+)
+        run: npm audit --omit=dev --audit-level=high
+      - name: CycloneDX SBOM (web)
+        run: npx --yes @cyclonedx/cyclonedx-npm@2.1.0 --omit dev --output-file ../sbom-web.cdx.json
+      - uses: actions/upload-artifact@v4
+        with: { name: sbom-web, path: sbom-web.cdx.json }
 
   test:
     runs-on: ubuntu-24.04
@@ -77,7 +110,7 @@ jobs:
             coverage.xml
 
   sbom-and-image:
-    needs: [lint, test]
+    needs: [lint, test, web]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

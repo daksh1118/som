@@ -1,0 +1,301 @@
+{
+  "alerts": [
+    {
+      "base_severity": "major",
+      "final_severity": "major",
+      "finding_id": "fb16c3fdfbbdea1972635900",
+      "group_id": "6c09c8f523275c13",
+      "modifiers": [],
+      "primary": true,
+      "related_finding_ids": [],
+      "suppression_key": "45f24355dd55985a4aeb3ea4",
+      "tier": "interruptive"
+    }
+  ],
+  "as_of": "2026-11-28T09:00:00Z",
+  "banners": [
+    "SYNTHETIC KNOWLEDGE BASE — NOT FOR CLINICAL USE.",
+    "Patient history unavailable — only the draft orders were checked.",
+    "Some checks were not performed or only partly performed — see the check list."
+  ],
+  "checks": [
+    {
+      "code": "C01",
+      "findings": [],
+      "name": "Therapeutic duplication",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C02",
+      "findings": [
+        {
+          "check_code": "C02",
+          "details": {
+            "evidence_level": "established",
+            "interaction_id": "ddi.syn.0002",
+            "intra_product": false,
+            "management": "SYNTHETIC placeholder management text.",
+            "mechanism": "SYNTHETIC placeholder mechanism text (pharmacodynamic)."
+          },
+          "id": "fb16c3fdfbbdea1972635900",
+          "ingredient_ids": [
+            "ing.aspirin",
+            "ing.warfarin"
+          ],
+          "kind": "ddi",
+          "medicines": [
+            {
+              "activity": "draft",
+              "display": "Synfarin 5",
+              "entry_id": "draft:d1"
+            },
+            {
+              "activity": "draft",
+              "display": "Synaspirin 75",
+              "entry_id": "draft:d2"
+            }
+          ],
+          "rule_ref": "kb:interaction:ddi.syn.0002",
+          "severity": "major",
+          "source_ref": "SYNTHETIC-FIXTURE#ddi-0002",
+          "summary": "Major interaction: warfarin + aspirin (Synfarin 5, Synaspirin 75)"
+        }
+      ],
+      "name": "Drug–drug interaction",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C03",
+      "findings": [],
+      "name": "Drug–allergy",
+      "notes": [],
+      "reasons": [
+        "Allergy history unavailable."
+      ],
+      "status": "not_performed"
+    },
+    {
+      "code": "C04",
+      "findings": [],
+      "name": "Drug–disease contraindication",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C05",
+      "findings": [],
+      "name": "Renal dose check",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C06",
+      "findings": [],
+      "name": "Hepatic dose check",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C07",
+      "findings": [],
+      "name": "Dose-range check",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C08",
+      "findings": [],
+      "name": "Older-adult criteria",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked.",
+        "Age unknown: older-adult criteria not applied."
+      ],
+      "status": "not_performed"
+    },
+    {
+      "code": "C09",
+      "findings": [],
+      "name": "Anticholinergic burden",
+      "notes": [
+        "ACB score 1 (warfarin 1)"
+      ],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C10",
+      "findings": [],
+      "name": "QT-prolongation burden",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C11",
+      "findings": [],
+      "name": "Lab–drug checks",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked.",
+        "Laboratory results unavailable."
+      ],
+      "status": "not_performed"
+    },
+    {
+      "code": "C12",
+      "findings": [],
+      "name": "Pregnancy / lactation",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked.",
+        "Pregnancy status unknown: 1 pregnancy rule(s) not evaluated."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C13",
+      "findings": [],
+      "name": "Antimicrobial stewardship",
+      "notes": [],
+      "reasons": [
+        "Patient history unavailable: only the draft orders were checked."
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C14",
+      "findings": [],
+      "name": "Polypharmacy burden",
+      "notes": [
+        "2 current medicine(s)."
+      ],
+      "reasons": [
+        "Patient history unavailable: count covers draft orders only."
+      ],
+      "status": "partial"
+    }
+  ],
+  "engine_version": "0.4.0",
+  "findings": [
+    {
+      "check_code": "C02",
+      "details": {
+        "evidence_level": "established",
+        "interaction_id": "ddi.syn.0002",
+        "intra_product": false,
+        "management": "SYNTHETIC placeholder management text.",
+        "mechanism": "SYNTHETIC placeholder mechanism text (pharmacodynamic)."
+      },
+      "id": "fb16c3fdfbbdea1972635900",
+      "ingredient_ids": [
+        "ing.aspirin",
+        "ing.warfarin"
+      ],
+      "kind": "ddi",
+      "medicines": [
+        {
+          "activity": "draft",
+          "display": "Synfarin 5",
+          "entry_id": "draft:d1"
+        },
+        {
+          "activity": "draft",
+          "display": "Synaspirin 75",
+          "entry_id": "draft:d2"
+        }
+      ],
+      "rule_ref": "kb:interaction:ddi.syn.0002",
+      "severity": "major",
+      "source_ref": "SYNTHETIC-FIXTURE#ddi-0002",
+      "summary": "Major interaction: warfarin + aspirin (Synfarin 5, Synaspirin 75)"
+    }
+  ],
+  "id": "6f1c2a4e-1d2b-4c3a-9e8f-0a1b2c3d4e5f",
+  "input_hash": "c6f77b5b22a0e04f3a4acb27fe6cfea26b0fd14a33bfa2395ac6aaf562574f1c",
+  "kb": {
+    "checksum": "8bde42e7b59d74c506a36c213e40583cfbc925a2082e4158a23fd54222b597af",
+    "release_id": "dir:8bde42e7b59d",
+    "synthetic": true,
+    "version": "0.1.0-synthetic"
+  },
+  "may_state_no_problems": false,
+  "medications": [
+    {
+      "activity": "draft",
+      "display": "Synfarin 5",
+      "entry_id": "draft:d1",
+      "evidence": [],
+      "ingredient_ids": [
+        "ing.warfarin"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "draft",
+      "display": "Synaspirin 75",
+      "entry_id": "draft:d2",
+      "evidence": [],
+      "ingredient_ids": [
+        "ing.aspirin"
+      ],
+      "resolution": "resolved"
+    }
+  ],
+  "normalisation": [
+    {
+      "candidates": [],
+      "confidence": "1",
+      "draft_id": "d1",
+      "ingredient_ids": [
+        "ing.warfarin"
+      ],
+      "method": "brand_exact",
+      "notes": [],
+      "product_id": "prd.synfarin-5",
+      "status": "resolved"
+    },
+    {
+      "candidates": [],
+      "confidence": "1",
+      "draft_id": "d2",
+      "ingredient_ids": [
+        "ing.aspirin"
+      ],
+      "method": "brand_exact",
+      "notes": [],
+      "product_id": "prd.synaspirin-75",
+      "status": "resolved"
+    }
+  ],
+  "persisted": true,
+  "policy_checksum": "79feae620d4408545c5a3a8ecb52a60cf6f96ab91c78273e2a6c0bcd764aee56",
+  "policy_version": "0.4.0",
+  "replayed": false,
+  "status": "incomplete",
+  "workflow": []
+}

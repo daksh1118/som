@@ -21,16 +21,16 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from sqlalchemy import insert, select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from knowledge_base.bundle import canonical_payload, verify_bundle
 from knowledge_base.domain import CONTENT_TABLES, KBBundle, KBContent, ReleaseManifest, ReleaseStatus
 from knowledge_base.models import CONTENT_ROWS, ReleaseRow
 from services.common.auth import Principal, Role
 from services.common.errors import (
+    ActivationGatesFailedError,
     ApprovalRequiredError,
     ConflictError,
-    KBIntegrityError,
     KBReleaseStateError,
     NotFoundError,
 )
@@ -73,6 +73,13 @@ class ReleaseSummary:
     synthetic: bool
     imported_by: str
     approved_by: str | None
+    source_name: str = ""
+    source_version: str = ""
+    loaded_at: dt.datetime | None = None
+    activated_at: dt.datetime | None = None
+    retired_at: dt.datetime | None = None
+    #: Last activation-gate evaluation (``{}`` until an activation is attempted).
+    gate_results: dict[str, Any] | None = None
 
 
 def _summary(row: ReleaseRow) -> ReleaseSummary:
@@ -84,6 +91,12 @@ def _summary(row: ReleaseRow) -> ReleaseSummary:
         synthetic=row.synthetic,
         imported_by=row.imported_by,
         approved_by=row.approved_by,
+        source_name=row.source_name,
+        source_version=row.source_version,
+        loaded_at=row.loaded_at,
+        activated_at=row.activated_at,
+        retired_at=row.retired_at,
+        gate_results=dict(row.gate_results or {}),
     )
 
 
@@ -212,12 +225,15 @@ class KBReleaseRepository:
         """Activate a draft release after independent pharmacist approval and gates.
 
         The previous active release (if any) is retired in the same transaction.
-        Gate results are stored on the release row whether they pass or fail.
+        Gate results are stored on the release row on success. On failure they are carried by
+        :class:`ActivationGatesFailedError`; use :func:`activate_recording_failures` so they are
+        persisted even though the activation transaction rolls back.
 
         Raises:
             ApprovalRequiredError: approver is not a pharmacist, or is the importer.
             KBReleaseStateError: release is not a draft, or is synthetic where that's forbidden.
-            KBIntegrityError: content fails verification or a gate fails.
+            KBIntegrityError: content fails verification.
+            ActivationGatesFailedError: a gate fails.
         """
         if not approver.has_role(Role.PHARMACIST):
             raise ApprovalRequiredError("Activating a KB release requires the pharmacist role.")
@@ -225,7 +241,7 @@ class KBReleaseRepository:
         if row is None:
             raise NotFoundError("KB release not found.", release_id=str(release_id))
         if row.status != ReleaseStatus.DRAFT.value:
-            raise KBReleaseStateError("Only draft releases can be activated.", status=row.status)
+            raise KBReleaseStateError("Only draft releases can be activated.", release_status=row.status)
         if row.imported_by == approver.user_id:
             raise ApprovalRequiredError("The approver must be a different person from the importer.")
         if row.synthetic and not self._allow_synthetic:
@@ -239,9 +255,9 @@ class KBReleaseRepository:
         }
         failed = [r for r in results if not r.passed]
         if failed:
-            await session.flush()
-            raise KBIntegrityError(
-                "KB release failed activation gates", [f"{r.gate}: {r.detail}" for r in failed]
+            # The caller's transaction rolls back; ``activate_recording_failures`` stores these separately.
+            raise ActivationGatesFailedError(
+                "KB release failed activation gates", [f"{r.gate}: {r.detail}" for r in failed], row.gate_results
             )
 
         now = self._clock()
@@ -258,6 +274,13 @@ class KBReleaseRepository:
         await session.flush()
         return results
 
+    async def store_gate_results(self, session: AsyncSession, release_id: uuid.UUID, results: dict[str, Any]) -> None:
+        """Record a (failed) gate evaluation on a draft release, for the lifecycle audit."""
+        row = await session.get(ReleaseRow, release_id, with_for_update=True)
+        if row is not None and row.status == ReleaseStatus.DRAFT.value:
+            row.gate_results = results
+            await session.flush()
+
     async def retire(self, session: AsyncSession, release_id: uuid.UUID, by: Principal) -> None:
         """Retire a draft or active release (admin or pharmacist).
 
@@ -270,7 +293,24 @@ class KBReleaseRepository:
         if row is None:
             raise NotFoundError("KB release not found.", release_id=str(release_id))
         if row.status == ReleaseStatus.RETIRED.value:
-            raise KBReleaseStateError("Release is already retired.", status=row.status)
+            raise KBReleaseStateError("Release is already retired.", release_status=row.status)
         row.status = ReleaseStatus.RETIRED.value
         row.retired_at = self._clock()
         await session.flush()
+
+
+async def activate_recording_failures(
+    repo: KBReleaseRepository,
+    factory: async_sessionmaker[AsyncSession],
+    release_id: uuid.UUID,
+    approver: Principal,
+    gates: Sequence[ActivationGate],
+) -> list[GateResult]:
+    """Activate in one transaction; if gates fail, record their results in a second one and re-raise."""
+    try:
+        async with factory() as session, session.begin():
+            return await repo.activate(session, release_id, approver, gates)
+    except ActivationGatesFailedError as exc:
+        async with factory() as session, session.begin():
+            await repo.store_gate_results(session, release_id, exc.gate_results)
+        raise

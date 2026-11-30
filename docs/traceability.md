@@ -105,3 +105,21 @@ Requirement ids: `SPEC-*` cite sections of the specification (`prompt.md`). The 
 | SPEC-C14 polypharmacy ≥ 5 / ≥ 10, never interruptive | ADR-0013 | `checks/c11_to_c14.evaluate_polypharmacy`, `prioritise._tier` | golden `C14-001…020`, `test_phase6::test_c14_is_always_info_tier` |
 | AC-2 "no issues" only when every check performed | ADR-0013 | `EngineResult.may_state_no_problems` | `test_engine::test_may_state_no_problems_only_with_complete_data`, `::test_never_claims_no_problems_when_any_check_incomplete`, `property::test_never_silent_when_incomplete` |
 | SPEC-QA ≥ 20 golden cases per check | — | `tests/golden/` (304 cases) | `test_golden::test_at_least_20_cases_per_implemented_check` (all 14) |
+
+## Phase 7: SMART app
+
+| Requirement | Design | Code | Tests |
+|---|---|---|---|
+| SPEC-FE React + TS + Vite, TanStack Query, accessible components (WCAG 2.2 AA) | ADR-0014 | `web/` | `web/src/**/*.test.ts(x)` (71), axe-core on every screen |
+| SPEC-FE SMART on FHIR v2 launch | ADR-0014 | `web/src/auth/smart.ts`, `launch.html` | `smart.test.ts` (PKCE RFC 7636 vector, state single-use, S256 required, refresh) |
+| SPEC-FE prescription panel with live alerts | ADR-0014 | `features/prescribe/*`, `features/alerts/AlertsPanel.tsx` | `PrescriptionPanel.test.tsx` |
+| SPEC-FE alert detail (source, rationale, evidence label per medicine, streamed explanation) | ADR-0014 | `features/alerts/AlertDetail.tsx`, `api/sse.ts` | `screens.test.tsx` "alert detail", `api.test.ts` SSE |
+| SPEC-FE override dialog (coded reasons + free text) / SPEC-S10 | ADR-0014 | `features/override/OverrideDialog.tsx`, `GET /v1/config/ui` | `PrescriptionPanel.test` override + accept/modify |
+| SPEC-FE patient medication timeline | ADR-0014, ADR-0007 | `reconciliation.timeline`, `GET /v1/patients/{id}/medication-timeline`, `features/timeline/*` | `unit/test_phase7_api.py::test_timeline_matches_reconcile`, `integration/test_phase7_pg.py::test_timeline_*`, `screens.test` timeline |
+| SPEC-FE admin KB release manager | ADR-0003, ADR-0014 | `features/kb/KbReleasesPage.tsx`, `POST /v1/kb/releases/{id}/retire` | `screens.test` KB manager, `test_phase7_pg::test_failed_gates_are_recorded_and_retire_route` |
+| SPEC-FE override analytics dashboard | ADR-0010, ADR-0014 | `features/analytics/AnalyticsPage.tsx` | `screens.test` analytics |
+| AC-2 never "no issues" when a check was NOT_PERFORMED (UI) | ADR-0014 | `web/src/lib/coverage.ts` | `coverage.test.ts` (flag, partial, missing check, findings) |
+| SPEC-P3 never block prescribing; say what failed (UI) | ADR-0014 | `components/common.ErrorNotice` | `PrescriptionPanel.test` "check unavailable" |
+| SPEC-S2 doctor confirms extracted drafts (UI) | ADR-0012, ADR-0014 | `FreeTextExtract.tsx`, `lib/drafts.rowFromExtracted` | `PrescriptionPanel.test` free text, `drafts.test` |
+| SPEC-S4.5 clinician selects among candidates (UI) | ADR-0005, ADR-0014 | `DraftOrderEditor.MappingStatus` | `PrescriptionPanel.test` candidate selection |
+| API contract stays in sync with the UI | ADR-0014 | `scripts/export_openapi.py`, `scripts/export_ui_fixtures.py`, `npm run api:check` | CI `lint` + `web` jobs |

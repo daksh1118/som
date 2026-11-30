@@ -20,3 +20,8 @@ build/
 knowledge_base/licensed/
 *.licensed.yaml
 node_modules/
+# web
+web/coverage/
+web/.api-check.d.ts
+*.tsbuildinfo
+!web/.env.demo

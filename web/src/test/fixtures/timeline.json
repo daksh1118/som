@@ -1,0 +1,155 @@
+{
+  "as_of": "2026-11-28T09:00:00Z",
+  "banners": [],
+  "grace_days": "30",
+  "history_available": true,
+  "kb_synthetic": true,
+  "kb_version": "0.1.0-synthetic",
+  "medicines": [
+    {
+      "activity": "confirmed_active",
+      "display": "Synformin 500",
+      "entry_id": "MedicationDispense/md-met",
+      "evidence": [
+        "dispensed"
+      ],
+      "ingredient_ids": [
+        "ing.metformin"
+      ],
+      "records": [
+        {
+          "classification": "positive",
+          "covered_until": "2027-01-07T09:00:00Z",
+          "date": "2026-11-08T09:00:00Z",
+          "days_supply": "30",
+          "reference": "MedicationDispense/md-met",
+          "source": "dispense",
+          "status": "completed",
+          "validity_end": null
+        }
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "historical",
+      "display": "Synprazole 20",
+      "entry_id": "MedicationDispense/md-ome",
+      "evidence": [
+        "dispensed"
+      ],
+      "ingredient_ids": [
+        "ing.omeprazole"
+      ],
+      "records": [
+        {
+          "classification": "terminal",
+          "covered_until": "2026-07-11T09:00:00Z",
+          "date": "2026-05-12T09:00:00Z",
+          "days_supply": "30",
+          "reference": "MedicationDispense/md-ome",
+          "source": "dispense",
+          "status": "completed",
+          "validity_end": null
+        }
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "historical",
+      "display": "Synamox 500",
+      "entry_id": "MedicationRequest/rx-amox",
+      "evidence": [
+        "prescribed"
+      ],
+      "ingredient_ids": [
+        "ing.amoxicillin"
+      ],
+      "records": [
+        {
+          "classification": "terminal",
+          "covered_until": null,
+          "date": "2026-09-29T09:00:00Z",
+          "days_supply": null,
+          "reference": "MedicationRequest/rx-amox",
+          "source": "request",
+          "status": "completed",
+          "validity_end": null
+        }
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "unknown",
+      "display": "Synaspirin 75",
+      "entry_id": "MedicationRequest/rx-asp",
+      "evidence": [
+        "prescribed"
+      ],
+      "ingredient_ids": [
+        "ing.aspirin"
+      ],
+      "records": [
+        {
+          "classification": "indeterminate",
+          "covered_until": null,
+          "date": "2026-10-29T09:00:00Z",
+          "days_supply": null,
+          "reference": "MedicationRequest/rx-asp",
+          "source": "request",
+          "status": "on-hold",
+          "validity_end": null
+        }
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "confirmed_active",
+      "display": "Synfarin 5",
+      "entry_id": "MedicationRequest/rx-warf",
+      "evidence": [
+        "prescribed"
+      ],
+      "ingredient_ids": [
+        "ing.warfarin"
+      ],
+      "records": [
+        {
+          "classification": "positive",
+          "covered_until": null,
+          "date": "2026-11-18T09:00:00Z",
+          "days_supply": null,
+          "reference": "MedicationRequest/rx-warf",
+          "source": "request",
+          "status": "active",
+          "validity_end": null
+        }
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "likely_active",
+      "display": "Synthamol 500",
+      "entry_id": "MedicationStatement/ms-para",
+      "evidence": [
+        "reported"
+      ],
+      "ingredient_ids": [
+        "ing.paracetamol"
+      ],
+      "records": [
+        {
+          "classification": "positive",
+          "covered_until": null,
+          "date": "2026-11-23T09:00:00Z",
+          "days_supply": null,
+          "reference": "MedicationStatement/ms-para",
+          "source": "statement",
+          "status": "active",
+          "validity_end": null
+        }
+      ],
+      "resolution": "resolved"
+    }
+  ],
+  "patient_ref": "Patient/p1"
+}

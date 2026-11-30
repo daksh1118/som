@@ -1,0 +1,935 @@
+{
+  "alerts": [
+    {
+      "base_severity": "contraindicated",
+      "final_severity": "contraindicated",
+      "finding_id": "1da4ae9e3f9ccf098cc47605",
+      "group_id": "3811fc71e0352232",
+      "modifiers": [],
+      "primary": true,
+      "related_finding_ids": [
+        "067bbc85268526b800524699"
+      ],
+      "suppression_key": "0f632080f4b97d53b72ac135",
+      "tier": "interruptive"
+    },
+    {
+      "base_severity": "major",
+      "final_severity": "major",
+      "finding_id": "477c580d5c20187b785e4e0c",
+      "group_id": "59c6eea202d02a13",
+      "modifiers": [],
+      "primary": true,
+      "related_finding_ids": [],
+      "suppression_key": "846f8109dfcedd1e6a350447",
+      "tier": "passive"
+    },
+    {
+      "base_severity": "major",
+      "final_severity": "major",
+      "finding_id": "285532390961b877e0630463",
+      "group_id": "de8c833fb030e966",
+      "modifiers": [
+        "severe-renal-impairment"
+      ],
+      "primary": true,
+      "related_finding_ids": [],
+      "suppression_key": "45f24355dd55985a4aeb3ea4",
+      "tier": "passive"
+    },
+    {
+      "base_severity": "major",
+      "final_severity": "major",
+      "finding_id": "6473a1a3c85391e5e722165f",
+      "group_id": "7da8d848ae8c9c6f",
+      "modifiers": [
+        "severe-renal-impairment"
+      ],
+      "primary": true,
+      "related_finding_ids": [],
+      "suppression_key": "45f24355dd55985a4aeb3ea4",
+      "tier": "interruptive"
+    },
+    {
+      "base_severity": "major",
+      "final_severity": "major",
+      "finding_id": "b080c348379517ae8bf5cab2",
+      "group_id": "d927c0397c282806",
+      "modifiers": [],
+      "primary": true,
+      "related_finding_ids": [],
+      "suppression_key": "90f98dcacc804a784e40ea37",
+      "tier": "passive"
+    },
+    {
+      "base_severity": "moderate",
+      "final_severity": "moderate",
+      "finding_id": "66a0a7df284842ff7ef83792",
+      "group_id": "dc5029b215b3984c",
+      "modifiers": [],
+      "primary": true,
+      "related_finding_ids": [],
+      "suppression_key": "b2e24d35c0257ecf97b140a7",
+      "tier": "passive"
+    },
+    {
+      "base_severity": "minor",
+      "final_severity": "minor",
+      "finding_id": "067bbc85268526b800524699",
+      "group_id": "3811fc71e0352232",
+      "modifiers": [],
+      "primary": false,
+      "related_finding_ids": [],
+      "suppression_key": "675ea203eccdfea40933637e",
+      "tier": "info"
+    },
+    {
+      "base_severity": "minor",
+      "final_severity": "minor",
+      "finding_id": "c3a7e571058b1f8a9634257d",
+      "group_id": "25ddb9d0b0316dd6",
+      "modifiers": [],
+      "primary": true,
+      "related_finding_ids": [],
+      "suppression_key": "edfc314549ba5684d91d426c",
+      "tier": "info"
+    }
+  ],
+  "as_of": "2026-11-28T09:00:00Z",
+  "banners": [
+    "SYNTHETIC KNOWLEDGE BASE — NOT FOR CLINICAL USE.",
+    "Some checks were not performed or only partly performed — see the check list."
+  ],
+  "checks": [
+    {
+      "code": "C01",
+      "findings": [
+        {
+          "check_code": "C01",
+          "details": {
+            "ingredient_id": "ing.aspirin"
+          },
+          "id": "477c580d5c20187b785e4e0c",
+          "ingredient_ids": [
+            "ing.aspirin"
+          ],
+          "kind": "duplicate_ingredient",
+          "medicines": [
+            {
+              "activity": "unknown",
+              "display": "Synaspirin 75",
+              "entry_id": "MedicationRequest/rx-asp"
+            },
+            {
+              "activity": "draft",
+              "display": "Synaspirin 75",
+              "entry_id": "draft:d1"
+            }
+          ],
+          "rule_ref": "policy:duplication.same_ingredient:ing.aspirin",
+          "severity": "major",
+          "source_ref": "policy:duplication (prompt.md §C01) TODO(clinical-review)",
+          "summary": "Duplicate aspirin in 2 medicines: Synaspirin 75, Synaspirin 75"
+        }
+      ],
+      "name": "Therapeutic duplication",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C02",
+      "findings": [
+        {
+          "check_code": "C02",
+          "details": {
+            "evidence_level": "established",
+            "interaction_id": "ddi.syn.0002",
+            "intra_product": false,
+            "management": "SYNTHETIC placeholder management text.",
+            "mechanism": "SYNTHETIC placeholder mechanism text (pharmacodynamic)."
+          },
+          "id": "285532390961b877e0630463",
+          "ingredient_ids": [
+            "ing.aspirin",
+            "ing.warfarin"
+          ],
+          "kind": "ddi",
+          "medicines": [
+            {
+              "activity": "unknown",
+              "display": "Synaspirin 75",
+              "entry_id": "MedicationRequest/rx-asp"
+            },
+            {
+              "activity": "confirmed_active",
+              "display": "Synfarin 5",
+              "entry_id": "MedicationRequest/rx-warf"
+            }
+          ],
+          "rule_ref": "kb:interaction:ddi.syn.0002",
+          "severity": "major",
+          "source_ref": "SYNTHETIC-FIXTURE#ddi-0002",
+          "summary": "Major interaction: aspirin + warfarin (Synaspirin 75, Synfarin 5)"
+        },
+        {
+          "check_code": "C02",
+          "details": {
+            "evidence_level": "established",
+            "interaction_id": "ddi.syn.0002",
+            "intra_product": false,
+            "management": "SYNTHETIC placeholder management text.",
+            "mechanism": "SYNTHETIC placeholder mechanism text (pharmacodynamic)."
+          },
+          "id": "6473a1a3c85391e5e722165f",
+          "ingredient_ids": [
+            "ing.aspirin",
+            "ing.warfarin"
+          ],
+          "kind": "ddi",
+          "medicines": [
+            {
+              "activity": "confirmed_active",
+              "display": "Synfarin 5",
+              "entry_id": "MedicationRequest/rx-warf"
+            },
+            {
+              "activity": "draft",
+              "display": "Synaspirin 75",
+              "entry_id": "draft:d1"
+            }
+          ],
+          "rule_ref": "kb:interaction:ddi.syn.0002",
+          "severity": "major",
+          "source_ref": "SYNTHETIC-FIXTURE#ddi-0002",
+          "summary": "Major interaction: warfarin + aspirin (Synfarin 5, Synaspirin 75)"
+        }
+      ],
+      "name": "Drug–drug interaction",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C03",
+      "findings": [
+        {
+          "check_code": "C03",
+          "details": {
+            "allergen_class_codes": [
+              "cls.penicillins"
+            ],
+            "allergen_ingredient_id": "ing.amoxicillin",
+            "allergy_record_id": "AllergyIntolerance/al-amox",
+            "criticality": "high",
+            "verification": "confirmed"
+          },
+          "id": "1da4ae9e3f9ccf098cc47605",
+          "ingredient_ids": [
+            "ing.amoxicillin"
+          ],
+          "kind": "allergy_direct",
+          "medicines": [
+            {
+              "activity": "draft",
+              "display": "Synamox 500",
+              "entry_id": "draft:d2"
+            }
+          ],
+          "rule_ref": "policy:allergy.direct:AllergyIntolerance/al-amox",
+          "severity": "contraindicated",
+          "source_ref": "policy:allergy (prompt.md §C03) TODO(clinical-review)",
+          "summary": "Allergy: amoxicillin in Synamox 500 (recorded allergy: amoxicillin)"
+        }
+      ],
+      "name": "Drug–allergy",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C04",
+      "findings": [],
+      "name": "Drug–disease contraindication",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C05",
+      "findings": [
+        {
+          "check_code": "C05",
+          "details": {
+            "action": "avoid",
+            "creatinine_date": "2026-11-18T09:00:00+00:00",
+            "creatinine_mg_dl": "2.40",
+            "formula": "CKD-EPI 2021",
+            "metric": "egfr",
+            "note": "SYNTHETIC placeholder note.",
+            "rule_max": "30",
+            "rule_min": null,
+            "unit": "mL/min/{1.73_m2}",
+            "value": "28.3",
+            "weight_kg": null
+          },
+          "id": "b080c348379517ae8bf5cab2",
+          "ingredient_ids": [
+            "ing.metformin"
+          ],
+          "kind": "renal_avoid",
+          "medicines": [
+            {
+              "activity": "confirmed_active",
+              "display": "Synformin 500",
+              "entry_id": "MedicationDispense/md-met"
+            }
+          ],
+          "rule_ref": "kb:renal_rule:ing.metformin:egfr:None:30",
+          "severity": "major",
+          "source_ref": "SYNTHETIC-FIXTURE#renal-0001",
+          "summary": "Renal: metformin (Synformin 500) with EGFR 28.3 — KB advises avoid at <30"
+        }
+      ],
+      "name": "Renal dose check",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C06",
+      "findings": [],
+      "name": "Hepatic dose check",
+      "notes": [
+        "No chronic liver disease recorded; Child-Pugh not computed and hepatic rules not applied."
+      ],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C07",
+      "findings": [],
+      "name": "Dose-range check",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3",
+        "MedicationRequest/rx-asp: route 'unknown' not recognised; dose limits not checked"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C08",
+      "findings": [],
+      "name": "Older-adult criteria",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C09",
+      "findings": [],
+      "name": "Anticholinergic burden",
+      "notes": [
+        "ACB score 1 (warfarin 1)"
+      ],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C10",
+      "findings": [],
+      "name": "QT-prolongation burden",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C11",
+      "findings": [
+        {
+          "check_code": "C11",
+          "details": {
+            "loinc": [
+              "6301-6"
+            ],
+            "max_age_days": 42
+          },
+          "id": "66a0a7df284842ff7ef83792",
+          "ingredient_ids": [
+            "ing.warfarin"
+          ],
+          "kind": "lab_monitoring_missing",
+          "medicines": [
+            {
+              "activity": "confirmed_active",
+              "display": "Synfarin 5",
+              "entry_id": "MedicationRequest/rx-warf"
+            }
+          ],
+          "rule_ref": "kb:criteria:crit.syn.lab.0003",
+          "severity": "moderate",
+          "source_ref": "SYNTHETIC-FIXTURE#lab-0003",
+          "summary": "Monitoring: no LOINC 6301-6 result in 42 days for warfarin"
+        }
+      ],
+      "name": "Lab–drug checks",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3",
+        "crit.syn.lab.0002: no usable result for LOINC 6301-6 within 30 days (missing)"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C12",
+      "findings": [],
+      "name": "Pregnancy / lactation",
+      "notes": [
+        "Not applicable (male)."
+      ],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C13",
+      "findings": [
+        {
+          "check_code": "C13",
+          "details": {},
+          "id": "067bbc85268526b800524699",
+          "ingredient_ids": [
+            "ing.amoxicillin"
+          ],
+          "kind": "antibiotic_no_indication",
+          "medicines": [
+            {
+              "activity": "draft",
+              "display": "Synamox 500",
+              "entry_id": "draft:d2"
+            }
+          ],
+          "rule_ref": "policy:aware.require_indication_for",
+          "severity": "minor",
+          "source_ref": "policy:aware (prompt.md §C13; WHO AWaRe) TODO(clinical-review)",
+          "summary": "Stewardship: amoxicillin (Synamox 500) ordered without a linked indication"
+        }
+      ],
+      "name": "Antimicrobial stewardship",
+      "notes": [],
+      "reasons": [
+        "1 medicine(s) not mapped to the knowledge base and not checked: draft:d3"
+      ],
+      "status": "partial"
+    },
+    {
+      "code": "C14",
+      "findings": [
+        {
+          "check_code": "C14",
+          "details": {
+            "count": 7
+          },
+          "id": "c3a7e571058b1f8a9634257d",
+          "ingredient_ids": [
+            "ing.amoxicillin",
+            "ing.aspirin",
+            "ing.metformin",
+            "ing.paracetamol",
+            "ing.warfarin"
+          ],
+          "kind": "polypharmacy",
+          "medicines": [
+            {
+              "activity": "confirmed_active",
+              "display": "Synformin 500",
+              "entry_id": "MedicationDispense/md-met"
+            },
+            {
+              "activity": "unknown",
+              "display": "Synaspirin 75",
+              "entry_id": "MedicationRequest/rx-asp"
+            },
+            {
+              "activity": "confirmed_active",
+              "display": "Synfarin 5",
+              "entry_id": "MedicationRequest/rx-warf"
+            },
+            {
+              "activity": "likely_active",
+              "display": "Synthamol 500",
+              "entry_id": "MedicationStatement/ms-para"
+            },
+            {
+              "activity": "draft",
+              "display": "Synaspirin 75",
+              "entry_id": "draft:d1"
+            },
+            {
+              "activity": "draft",
+              "display": "Synamox 500",
+              "entry_id": "draft:d2"
+            },
+            {
+              "activity": "draft",
+              "display": "Synprazol 20",
+              "entry_id": "draft:d3"
+            }
+          ],
+          "rule_ref": "policy:polypharmacy.polypharmacy_count",
+          "severity": "minor",
+          "source_ref": "policy:polypharmacy (prompt.md §C14)",
+          "summary": "Polypharmacy: 7 current medicines"
+        }
+      ],
+      "name": "Polypharmacy burden",
+      "notes": [
+        "7 current medicine(s)."
+      ],
+      "reasons": [],
+      "status": "performed"
+    }
+  ],
+  "engine_version": "0.4.0",
+  "findings": [
+    {
+      "check_code": "C03",
+      "details": {
+        "allergen_class_codes": [
+          "cls.penicillins"
+        ],
+        "allergen_ingredient_id": "ing.amoxicillin",
+        "allergy_record_id": "AllergyIntolerance/al-amox",
+        "criticality": "high",
+        "verification": "confirmed"
+      },
+      "id": "1da4ae9e3f9ccf098cc47605",
+      "ingredient_ids": [
+        "ing.amoxicillin"
+      ],
+      "kind": "allergy_direct",
+      "medicines": [
+        {
+          "activity": "draft",
+          "display": "Synamox 500",
+          "entry_id": "draft:d2"
+        }
+      ],
+      "rule_ref": "policy:allergy.direct:AllergyIntolerance/al-amox",
+      "severity": "contraindicated",
+      "source_ref": "policy:allergy (prompt.md §C03) TODO(clinical-review)",
+      "summary": "Allergy: amoxicillin in Synamox 500 (recorded allergy: amoxicillin)"
+    },
+    {
+      "check_code": "C01",
+      "details": {
+        "ingredient_id": "ing.aspirin"
+      },
+      "id": "477c580d5c20187b785e4e0c",
+      "ingredient_ids": [
+        "ing.aspirin"
+      ],
+      "kind": "duplicate_ingredient",
+      "medicines": [
+        {
+          "activity": "unknown",
+          "display": "Synaspirin 75",
+          "entry_id": "MedicationRequest/rx-asp"
+        },
+        {
+          "activity": "draft",
+          "display": "Synaspirin 75",
+          "entry_id": "draft:d1"
+        }
+      ],
+      "rule_ref": "policy:duplication.same_ingredient:ing.aspirin",
+      "severity": "major",
+      "source_ref": "policy:duplication (prompt.md §C01) TODO(clinical-review)",
+      "summary": "Duplicate aspirin in 2 medicines: Synaspirin 75, Synaspirin 75"
+    },
+    {
+      "check_code": "C02",
+      "details": {
+        "evidence_level": "established",
+        "interaction_id": "ddi.syn.0002",
+        "intra_product": false,
+        "management": "SYNTHETIC placeholder management text.",
+        "mechanism": "SYNTHETIC placeholder mechanism text (pharmacodynamic)."
+      },
+      "id": "285532390961b877e0630463",
+      "ingredient_ids": [
+        "ing.aspirin",
+        "ing.warfarin"
+      ],
+      "kind": "ddi",
+      "medicines": [
+        {
+          "activity": "unknown",
+          "display": "Synaspirin 75",
+          "entry_id": "MedicationRequest/rx-asp"
+        },
+        {
+          "activity": "confirmed_active",
+          "display": "Synfarin 5",
+          "entry_id": "MedicationRequest/rx-warf"
+        }
+      ],
+      "rule_ref": "kb:interaction:ddi.syn.0002",
+      "severity": "major",
+      "source_ref": "SYNTHETIC-FIXTURE#ddi-0002",
+      "summary": "Major interaction: aspirin + warfarin (Synaspirin 75, Synfarin 5)"
+    },
+    {
+      "check_code": "C02",
+      "details": {
+        "evidence_level": "established",
+        "interaction_id": "ddi.syn.0002",
+        "intra_product": false,
+        "management": "SYNTHETIC placeholder management text.",
+        "mechanism": "SYNTHETIC placeholder mechanism text (pharmacodynamic)."
+      },
+      "id": "6473a1a3c85391e5e722165f",
+      "ingredient_ids": [
+        "ing.aspirin",
+        "ing.warfarin"
+      ],
+      "kind": "ddi",
+      "medicines": [
+        {
+          "activity": "confirmed_active",
+          "display": "Synfarin 5",
+          "entry_id": "MedicationRequest/rx-warf"
+        },
+        {
+          "activity": "draft",
+          "display": "Synaspirin 75",
+          "entry_id": "draft:d1"
+        }
+      ],
+      "rule_ref": "kb:interaction:ddi.syn.0002",
+      "severity": "major",
+      "source_ref": "SYNTHETIC-FIXTURE#ddi-0002",
+      "summary": "Major interaction: warfarin + aspirin (Synfarin 5, Synaspirin 75)"
+    },
+    {
+      "check_code": "C05",
+      "details": {
+        "action": "avoid",
+        "creatinine_date": "2026-11-18T09:00:00+00:00",
+        "creatinine_mg_dl": "2.40",
+        "formula": "CKD-EPI 2021",
+        "metric": "egfr",
+        "note": "SYNTHETIC placeholder note.",
+        "rule_max": "30",
+        "rule_min": null,
+        "unit": "mL/min/{1.73_m2}",
+        "value": "28.3",
+        "weight_kg": null
+      },
+      "id": "b080c348379517ae8bf5cab2",
+      "ingredient_ids": [
+        "ing.metformin"
+      ],
+      "kind": "renal_avoid",
+      "medicines": [
+        {
+          "activity": "confirmed_active",
+          "display": "Synformin 500",
+          "entry_id": "MedicationDispense/md-met"
+        }
+      ],
+      "rule_ref": "kb:renal_rule:ing.metformin:egfr:None:30",
+      "severity": "major",
+      "source_ref": "SYNTHETIC-FIXTURE#renal-0001",
+      "summary": "Renal: metformin (Synformin 500) with EGFR 28.3 — KB advises avoid at <30"
+    },
+    {
+      "check_code": "C11",
+      "details": {
+        "loinc": [
+          "6301-6"
+        ],
+        "max_age_days": 42
+      },
+      "id": "66a0a7df284842ff7ef83792",
+      "ingredient_ids": [
+        "ing.warfarin"
+      ],
+      "kind": "lab_monitoring_missing",
+      "medicines": [
+        {
+          "activity": "confirmed_active",
+          "display": "Synfarin 5",
+          "entry_id": "MedicationRequest/rx-warf"
+        }
+      ],
+      "rule_ref": "kb:criteria:crit.syn.lab.0003",
+      "severity": "moderate",
+      "source_ref": "SYNTHETIC-FIXTURE#lab-0003",
+      "summary": "Monitoring: no LOINC 6301-6 result in 42 days for warfarin"
+    },
+    {
+      "check_code": "C13",
+      "details": {},
+      "id": "067bbc85268526b800524699",
+      "ingredient_ids": [
+        "ing.amoxicillin"
+      ],
+      "kind": "antibiotic_no_indication",
+      "medicines": [
+        {
+          "activity": "draft",
+          "display": "Synamox 500",
+          "entry_id": "draft:d2"
+        }
+      ],
+      "rule_ref": "policy:aware.require_indication_for",
+      "severity": "minor",
+      "source_ref": "policy:aware (prompt.md §C13; WHO AWaRe) TODO(clinical-review)",
+      "summary": "Stewardship: amoxicillin (Synamox 500) ordered without a linked indication"
+    },
+    {
+      "check_code": "C14",
+      "details": {
+        "count": 7
+      },
+      "id": "c3a7e571058b1f8a9634257d",
+      "ingredient_ids": [
+        "ing.amoxicillin",
+        "ing.aspirin",
+        "ing.metformin",
+        "ing.paracetamol",
+        "ing.warfarin"
+      ],
+      "kind": "polypharmacy",
+      "medicines": [
+        {
+          "activity": "confirmed_active",
+          "display": "Synformin 500",
+          "entry_id": "MedicationDispense/md-met"
+        },
+        {
+          "activity": "unknown",
+          "display": "Synaspirin 75",
+          "entry_id": "MedicationRequest/rx-asp"
+        },
+        {
+          "activity": "confirmed_active",
+          "display": "Synfarin 5",
+          "entry_id": "MedicationRequest/rx-warf"
+        },
+        {
+          "activity": "likely_active",
+          "display": "Synthamol 500",
+          "entry_id": "MedicationStatement/ms-para"
+        },
+        {
+          "activity": "draft",
+          "display": "Synaspirin 75",
+          "entry_id": "draft:d1"
+        },
+        {
+          "activity": "draft",
+          "display": "Synamox 500",
+          "entry_id": "draft:d2"
+        },
+        {
+          "activity": "draft",
+          "display": "Synprazol 20",
+          "entry_id": "draft:d3"
+        }
+      ],
+      "rule_ref": "policy:polypharmacy.polypharmacy_count",
+      "severity": "minor",
+      "source_ref": "policy:polypharmacy (prompt.md §C14)",
+      "summary": "Polypharmacy: 7 current medicines"
+    }
+  ],
+  "id": "6f1c2a4e-1d2b-4c3a-9e8f-0a1b2c3d4e5f",
+  "input_hash": "2ef5d3ad69788032f6c906aa0f5ed66520609541011fce9489c245b927ec4f88",
+  "kb": {
+    "checksum": "8bde42e7b59d74c506a36c213e40583cfbc925a2082e4158a23fd54222b597af",
+    "release_id": "dir:8bde42e7b59d",
+    "synthetic": true,
+    "version": "0.1.0-synthetic"
+  },
+  "may_state_no_problems": false,
+  "medications": [
+    {
+      "activity": "draft",
+      "display": "Synaspirin 75",
+      "entry_id": "draft:d1",
+      "evidence": [],
+      "ingredient_ids": [
+        "ing.aspirin"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "draft",
+      "display": "Synamox 500",
+      "entry_id": "draft:d2",
+      "evidence": [],
+      "ingredient_ids": [
+        "ing.amoxicillin"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "draft",
+      "display": "Synprazol 20",
+      "entry_id": "draft:d3",
+      "evidence": [],
+      "ingredient_ids": [],
+      "resolution": "needs_clinician_selection"
+    },
+    {
+      "activity": "confirmed_active",
+      "display": "Synformin 500",
+      "entry_id": "MedicationDispense/md-met",
+      "evidence": [
+        "dispensed"
+      ],
+      "ingredient_ids": [
+        "ing.metformin"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "historical",
+      "display": "Synprazole 20",
+      "entry_id": "MedicationDispense/md-ome",
+      "evidence": [
+        "dispensed"
+      ],
+      "ingredient_ids": [
+        "ing.omeprazole"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "historical",
+      "display": "Synamox 500",
+      "entry_id": "MedicationRequest/rx-amox",
+      "evidence": [
+        "prescribed"
+      ],
+      "ingredient_ids": [
+        "ing.amoxicillin"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "unknown",
+      "display": "Synaspirin 75",
+      "entry_id": "MedicationRequest/rx-asp",
+      "evidence": [
+        "prescribed"
+      ],
+      "ingredient_ids": [
+        "ing.aspirin"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "confirmed_active",
+      "display": "Synfarin 5",
+      "entry_id": "MedicationRequest/rx-warf",
+      "evidence": [
+        "prescribed"
+      ],
+      "ingredient_ids": [
+        "ing.warfarin"
+      ],
+      "resolution": "resolved"
+    },
+    {
+      "activity": "likely_active",
+      "display": "Synthamol 500",
+      "entry_id": "MedicationStatement/ms-para",
+      "evidence": [
+        "reported"
+      ],
+      "ingredient_ids": [
+        "ing.paracetamol"
+      ],
+      "resolution": "resolved"
+    }
+  ],
+  "normalisation": [
+    {
+      "candidates": [],
+      "confidence": "1",
+      "draft_id": "d1",
+      "ingredient_ids": [
+        "ing.aspirin"
+      ],
+      "method": "brand_exact",
+      "notes": [],
+      "product_id": "prd.synaspirin-75",
+      "status": "resolved"
+    },
+    {
+      "candidates": [],
+      "confidence": "1",
+      "draft_id": "d2",
+      "ingredient_ids": [
+        "ing.amoxicillin"
+      ],
+      "method": "brand_exact",
+      "notes": [],
+      "product_id": "prd.synamox-500",
+      "status": "resolved"
+    },
+    {
+      "candidates": [
+        {
+          "ingredient_id": null,
+          "label": "Synprazole 20",
+          "product_id": "prd.synprazole-20",
+          "score": "0.8000"
+        },
+        {
+          "ingredient_id": null,
+          "label": "Synvastin 20",
+          "product_id": "prd.synvastin-20",
+          "score": "0.3000"
+        }
+      ],
+      "confidence": "0.8000",
+      "draft_id": "d3",
+      "ingredient_ids": [],
+      "method": "fuzzy",
+      "notes": [
+        "best match below confidence threshold"
+      ],
+      "product_id": null,
+      "status": "needs_clinician_selection"
+    }
+  ],
+  "persisted": true,
+  "policy_checksum": "79feae620d4408545c5a3a8ecb52a60cf6f96ab91c78273e2a6c0bcd764aee56",
+  "policy_version": "0.4.0",
+  "replayed": false,
+  "status": "incomplete",
+  "workflow": []
+}

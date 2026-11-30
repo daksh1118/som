@@ -18,7 +18,7 @@
 | 4 | CDS Hooks, prioritisation/tiering, clinician actions, override analytics | **done** |
 | 5 | LLM gateway | **done** |
 | 6 | C04, C06, C08–C14 | **done** |
-| 7 | React SMART app | pending |
+| 7 | React SMART app | **done** |
 | 8 | K8s/Helm/Terraform, observability, load + chaos, compliance docs | pending |
 
 ## Quick start (development)
@@ -40,6 +40,12 @@ uv run pytest -m integration
 SOM_KB__SOURCE=directory uv run uvicorn services.agent_api.app:create_app --factory
 # Event worker (Kafka/Redpanda)
 SOM_KAFKA_BOOTSTRAP=localhost:9092 SOM_WORKER_TENANTS=t1 uv run python -m services.event_worker
+```
+
+## Web app (SMART on FHIR)
+
+```bash
+cd web && npm ci && npm run dev:demo     # synthetic demo, no EHR needed; see web/README.md
 ```
 
 ## Layout

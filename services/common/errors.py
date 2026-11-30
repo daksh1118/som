@@ -32,6 +32,9 @@ class ProblemDetails(BaseModel):
     instance: str | None = None
 
 
+_RESERVED = frozenset({"type", "title", "status", "detail", "instance"})
+
+
 class DomainError(Exception):
     """Base class for all expected, typed failures.
 
@@ -49,14 +52,19 @@ class DomainError(Exception):
         self.extensions = extensions
 
     def to_problem(self, instance: str | None = None) -> ProblemDetails:
-        """Render as RFC 9457 problem details."""
+        """Render as RFC 9457 problem details.
+
+        An extension named like a standard member (e.g. ``status``) is emitted as ``ext_<name>``,
+        so it can never override the HTTP status or crash the error handler.
+        """
+        ext = {(f"ext_{k}" if k in _RESERVED else k): v for k, v in self.extensions.items()}
         return ProblemDetails(
             type=PROBLEM_TYPE_BASE + self.slug,
             title=self.title,
             status=self.status,
             detail=self.detail,
             instance=instance,
-            **self.extensions,
+            **ext,
         )
 
 
@@ -144,6 +152,17 @@ class KBIntegrityError(DomainError):
     def __init__(self, detail: str, problems: list[str] | None = None) -> None:
         super().__init__(detail, problems=problems or [])
         self.problems = problems or []
+
+
+class ActivationGatesFailedError(KBIntegrityError):
+    """A KB release failed one or more activation gates; ``gate_results`` must still be recorded."""
+
+    slug = "kb-activation-gates-failed"
+    title = "Knowledge-base release failed activation gates"
+
+    def __init__(self, detail: str, problems: list[str], gate_results: dict[str, object]) -> None:
+        super().__init__(detail, problems)
+        self.gate_results = gate_results
 
 
 class KBReleaseStateError(ConflictError):
