@@ -215,6 +215,26 @@ class TerminologySettings(BaseModel):
     max_codes: int = Field(default=200, ge=1, le=2000)
 
 
+class RetentionSettings(BaseModel):
+    """Retention periods for the purge job (``services/ops/retention.py``).
+
+    TODO(legal-review): every period is unset by default, which means "keep". The hospital's legal
+    and records team sets them (``docs/compliance/data-retention.md``).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    #: Login in the ``som_retention`` role (the only role the append-only triggers let delete).
+    database_url: SecretStr | None = None
+    #: Check runs (with findings, clinician actions, outbox and idempotency rows) older than this.
+    check_runs_days: int | None = Field(default=None, ge=1)
+    #: FHIR outbox rows delivered more than this many days ago.
+    outbox_delivered_days: int | None = Field(default=None, ge=1)
+    #: Durable idempotency records older than this.
+    idempotency_days: int | None = Field(default=None, ge=1)
+    batch_size: int = Field(default=500, ge=1, le=10_000)
+
+
 class TelemetrySettings(BaseModel):
     """Logging and tracing settings."""
 
@@ -261,6 +281,7 @@ class Settings(BaseSettings):
     cds: CDSSettings = CDSSettings()
     llm: LLMSettings = LLMSettings()
     terminology: TerminologySettings = TerminologySettings()
+    retention: RetentionSettings = RetentionSettings()
     thresholds: ClinicalThresholds = ClinicalThresholds()
 
     def assert_safe_for_environment(self) -> None:

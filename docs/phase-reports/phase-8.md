@@ -115,5 +115,17 @@ drift    OpenAPI, UI fixtures, dashboards, KB schema      in sync
 7. **Regulatory**: CDSCO class (analysis suggests B or C; plan for C) and QMS scope.
 8. Still open: KB vendor, criteria workflow, care-relationship source, LLM model, KB overlays,
    EHR registration, identity/token audience, UI language, ASR.
-9. Not started (spec, unassigned to a phase): the de-identified **validation-study export**. Shall
-   I add it as a follow-up?
+9. **Validation study** (added after the report, see below): ethics approval, the reviewers, and
+   confirmation that the export's de-identification standard is acceptable.
+
+## Follow-up: validation-study export (added 2026-11-30)
+
+`som-study export` reads stored check runs through RLS (auditor login) and writes `cases.jsonl`,
+`review.csv` (one row per SOM finding: reviewer A, reviewer B, adjudication, minutes),
+`missed.csv` (problems SOM missed) and `manifest.json`. `som-study score` computes PPV,
+sensitivity, false alerts per patient, missed major problems, median review time and Cohen's
+kappa. De-identification is allow-list only: keyed pseudonyms (key discarded by default), days
+relative to the check, age capped at 90, codes and numbers only, no comments or clinician ids.
+A cohort below 20 patients is refused. The canary test found a real leak during development:
+C03 embeds the allergy record's FHIR id in `rule_ref` and `details`. Both are now scrubbed.
+Tests: 6 unit, 1 integration.

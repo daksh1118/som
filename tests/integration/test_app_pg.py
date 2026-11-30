@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import httpx
 import pytest
@@ -262,3 +264,26 @@ async def test_sharded_chains_verify_and_detect_tampering(owner_engine: AsyncEng
         )
     async with factory() as s, s.begin():
         assert not (await audit.verify_chain(s, tenant)).valid
+
+
+def test_validation_study_export_from_database(
+    client: tuple[TestClient, FakeFHIR], owner_engine: AsyncEngine, tmp_path: Path
+) -> None:
+    """som-study export reads stored runs through RLS and writes nothing identifying."""
+    from services.validation import cli as study_cli  # noqa: PLC0415
+
+    tc, _ = client
+    tenant = "t1"
+    res = tc.post("/v1/checks", json=body(draft("d1", "Synbrufen 400")), headers=key()).json()
+    assert res["persisted"] is True and res["findings"]
+    out = tmp_path / "study"
+    url = str(DB_URL)
+    args = ["export", "--db-url", url, "--tenant", tenant, "--since", "2000-01-01", "--until", "2100-01-01",
+            "--out", str(out), "--min-patients", "1"]
+    assert study_cli.main(args) == 0
+    text = (out / "cases.jsonl").read_text(encoding="utf-8")
+    assert "Patient/p1" not in text and "u-doc" not in text and "rx-warf" not in text
+    manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    review = (out / "review.csv").read_text(encoding="utf-8").strip().splitlines()
+    assert manifest["patients"] >= 1 and len(review) - 1 == manifest["findings"] > 0
+    assert study_cli.main([*args[:-2], "--min-patients", "1000"]) == 2  # cohort too small: refused

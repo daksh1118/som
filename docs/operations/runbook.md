@@ -70,6 +70,13 @@ are served meanwhile. Compare the model version; roll back the LLM deployment.
 ### recheck-lag
 Background rechecks are late (> 10 s). Check Kafka consumer lag and event-worker replicas.
 
+## Retention purge
+
+CronJob `…-retention`, off by default. Before enabling `retention.execute`: run with
+`execute: false` and check the logged counts against expectations. Each executed batch writes a
+`retention.purged` event to the audit chain. A failed run is safe to repeat (batches commit
+independently, oldest first). A legal hold means `retention.enabled: false` until it ends.
+
 ## Security incidents and personal-data breaches
 
 1. Contain (scale down or isolate with a NetworkPolicy), preserve evidence (audit chains, logs).

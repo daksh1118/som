@@ -31,6 +31,7 @@ See `docs/intended-use.md` and `docs/usability/alert-ui.md` (use specification).
 | SRS-F12 | KB releases immutable; activation needs a pharmacist other than the importer and a passing golden suite | KB | `integration/test_kb_repository_pg`, `test_cli_pg` |
 | SRS-F13 | Background rechecks on FHIR events; notify on new or worsened findings | Event worker | `unit/test_worker` |
 | SRS-F14 | Override analytics per rule and department | API | `integration/test_phase4_pg` |
+| SRS-F15 | Validation-study support: de-identified export of check runs + findings for a dual-clinician reference review, and scoring (sensitivity, PPV, false alerts per patient, missed major problems, review time, inter-reviewer kappa) | Quality §validation | `unit/test_validation_study` (canary leak test), `integration/test_app_pg::test_validation_study_export_from_database` |
 
 ## 3. Safety requirements
 

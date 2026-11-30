@@ -138,3 +138,5 @@ verification; the rows below give the design and code for the same requirements.
 | SRS-SEC07 Indian region only | — | `infra/terraform/variables.tf` | `terraform validate` (CI) |
 | SPEC-QA Schemathesis fuzzing of the OpenAPI | — | — | `contract/test_openapi_fuzz` (every operation; no 5xx except documented 503; problem+json; no input echo) |
 | SRS-F11 SMART launch end to end in a browser | ADR-0014 | `tests/chaos/fakes.smart_app`, `tests/e2e/stack.py` | `web/e2e/smart-launch.spec.ts` (Playwright: launch, live check, axe with contrast, 320 px reflow, forged state, override) |
+| SRS-F15 Validation-study export (de-identified) and scoring | allow-list de-identification, keyed pseudonyms, relative days, minimum cohort | `services/validation/study.py`, `services/validation/cli.py` (`som-study`) | `unit/test_validation_study`, `integration/test_app_pg::test_validation_study_export_from_database` |
+| DPDP storage limitation: audited retention purge | `docs/compliance/data-retention.md` | `services/ops/retention.py`, migration 0006, Helm `retention.yaml` | `integration/test_retention_pg` |

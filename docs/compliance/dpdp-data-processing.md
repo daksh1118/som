@@ -30,9 +30,9 @@ configuration (`history_lookback_days`). Telemetry never carries raw identifiers
 | Obligation (DPDP Act 2023) | Control in SOM | Gap / decision |
 |---|---|---|
 | Lawful processing (consent or a legitimate use) | Processing only within treatment of the patient by their care team (ABAC on CareTeam) | Counsel to confirm the lawful basis for clinical care and for analytics |
-| Purpose limitation | Results are used for the check, audit and safety analytics only; analytics are aggregated per rule and department | Any research use (validation study) needs de-identification and approval |
+| Purpose limitation | Results are used for the check, audit and safety analytics only; analytics are aggregated per rule and department | The validation study uses `som-study export` (allow-list de-identification, keyed pseudonyms, no dates, minimum cohort). Ethics approval and confirmation that the output counts as de-identified are still needed (TODO(privacy-review)) |
 | Data minimisation and accuracy | Minimal resource set; evidence labels show the provenance of each medicine | — |
-| Storage limitation (erase when the purpose is served) | Retention policy drafted | Purge job not implemented (Phase 8 decision) |
+| Storage limitation (erase when the purpose is served) | Retention policy drafted; audited purge job (off until periods are set) | Periods: legal decision |
 | Reasonable security safeguards | Encryption (TLS 1.3, KMS AES-256), RLS, ABAC, audit chains, no PHI in telemetry, threat model, ASVS L2 | Penetration test pending |
 | Breach intimation to the Board and to affected Data Principals | Audit chains and alerts support investigation; runbook incident section | The hospital's breach process must include SOM; contacts TBD |
 | Data Principal rights (access, correction, erasure, grievance) | Requests flow through the hospital; SOM can export or erase per patient on the hospital's instruction | Per-patient export/erase tooling not implemented; conflicts with append-only audit resolved by crypto-shredding proposal (retention doc) |

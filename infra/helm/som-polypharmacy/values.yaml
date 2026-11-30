@@ -62,6 +62,7 @@ secrets:
     SOM_TELEMETRY__PATIENT_ID_HASH_KEY: patient-id-hash-key
     SOM_FHIR__BEARER_TOKEN: fhir-bearer-token
     SOM_CDS__CLIENTS: cds-clients                     # JSON list of trusted EHR clients + JWKS URLs
+    SOM_RETENTION__DATABASE_URL: database-retention-url # member of som_retention (purge job only)
   # Set false only for local/kind clusters: then create Secret "<release>-secrets" yourself.
 
 agentApi:
@@ -116,6 +117,16 @@ ingress:
     nginx.ingress.kubernetes.io/proxy-body-size: "256k"
     nginx.ingress.kubernetes.io/proxy-buffering: "off"   # SSE explanations stream
     nginx.ingress.kubernetes.io/limit-rps: "50"          # per client IP; EHR gateways may need an allowlist
+
+retention:
+  # Off until the hospital's legal/records team sets the periods (docs/compliance/data-retention.md).
+  enabled: false
+  schedule: "30 2 * * *"           # 02:30 IST
+  tenants: ""                      # comma-separated tenant ids
+  execute: false                   # false = dry run (logs counts only)
+  checkRunsDays: null              # TODO(legal-review)
+  outboxDeliveredDays: null        # proposal: 30
+  idempotencyDays: null            # proposal: 30
 
 goldenSuite:
   # The KB activation gate needs the golden suite matching the licensed KB (not shipped in the image).
