@@ -74,3 +74,18 @@ Requirement ids: `SPEC-*` cite sections of the specification (`prompt.md`). The 
 | SPEC-API GET /v1/analytics/overrides per rule, per department | — | `persistence.override_analytics` | `test_phase4_pg::test_override_analytics` |
 | SPEC-API POST /v1/kb/releases, /activate (pharmacist approval) | ADR-0011 | `routes_admin` KB routes | `test_phase4_pg::test_kb_admin_api`, `::test_app_role_cannot_write_kb` |
 | SPEC-S1 events → background recheck, notify only new/worsened; idempotent consumers | ADR-0011 | `event_worker/worker.py` | `unit/test_worker.py` |
+
+## Phase 5: LLM gateway
+
+| Requirement | Design | Code | Tests |
+|---|---|---|---|
+| SPEC-P2 LLM limited to extract / rank / explain; JSON-schema output; verifier | ADR-0012 | `llm_gateway/gateway.py`, `client.py`, `models.py` | `unit/test_llm_gateway.py` |
+| SPEC-P2 verifier rejects any drug, dose, claim or source not in the input | ADR-0012 | `llm_gateway/verifier.py` | `llm_eval/test_hallucination.py` (258/258 explanation, 1383/1383 extraction), `integration/test_explanations_pg.py` |
+| AC-5 verifier blocks 100 % of seeded hallucinations | ADR-0012 | `verifier.py` | `test_hallucination::test_every_injected_*` |
+| SPEC-S2 free text → draft MedicationRequest, doctor confirms | ADR-0012 | `gateway.extract_orders`, `POST /v1/extract/medication-orders` | `test_llm_gateway::test_llm_extraction_*`, `unit/test_api_llm.py` |
+| SPEC-S4.4 LLM picks one KB candidate or none | ADR-0005, ADR-0012 | `gateway.rank` | `test_llm_gateway::test_ranking_reorders_but_never_resolves`, `test_api_llm::test_normalize_with_rank` |
+| SPEC-S8 async explanations, temperature 0, 3 s timeout, template fallback, SSE | ADR-0012 | `gateway.explain`, `templates.py`, `GET /v1/checks/{id}/explanations` | `test_llm_gateway::test_explanation_*`, `integration/test_explanations_pg.py` |
+| SPEC-P8 free text is data; prompt-injection defence | ADR-0012 | `llm_gateway/sanitize.py`, `prompts.py` | `test_llm_gateway::test_sanitize_and_fence`, `::test_prompts_fence_data_and_state_rule`, `::test_extraction_without_llm_and_warnings` |
+| SPEC-P5 no PHI to third parties; PHI-safe logging | ADR-0012 | self-hosted client; explanation input excludes identifiers; client logs sizes only | `test_llm_gateway::test_explanation_prompt_contains_no_identifiers` |
+| SPEC-QA LLM eval set ≥ 200 (EN/Hinglish), field-level P/R | ADR-0012 | `llm_gateway/evaluation.py`, `tests/llm_eval/` | `llm_eval/test_llm_eval.py` (report in `reports/`) |
+| SPEC-DEG LLM down → template explanations (and rule-based extraction) | ADR-0012 | `gateway.py` | `test_llm_gateway::test_extraction_falls_back_to_rule_parser`, `::test_explanation_accepted_rejected_and_fallbacks` |

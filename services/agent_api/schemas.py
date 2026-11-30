@@ -132,3 +132,9 @@ class ReadinessReport(_M):
 
     ready: bool
     components: dict[str, Any]
+
+
+class ExtractRequest(_M):
+    """``POST /v1/extract/medication-orders`` body (free text or ASR transcript)."""
+
+    text: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]

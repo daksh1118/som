@@ -1,0 +1,130 @@
+# SYNTHETIC — NOT FOR CLINICAL USE. Handwritten free-text orders with gold extractions.
+# Phrasing deliberately goes beyond the parser vocabulary, so this set measures real gaps.
+# Gold rule: only what is written or directly implied by its shorthand; route only when stated
+# (or by a Tab/Cap/Syp prefix). Author: claude-code. Reviewer: TODO(clinical-review).
+- id: hw-01
+  language: en
+  text: "Synthamol 500 one tab thrice a day after meals for three days"
+  gold: [{drug_text: Synthamol 500, dose_value: 1, dose_unit: "{tablet}", frequency: 3, period: 1, period_unit: d, duration_days: 3}]
+- id: hw-02
+  language: en
+  text: "T Synbrufen 400mg 1 tab TDS x 3/7"
+  gold: [{drug_text: Synbrufen, strength_value: 400, strength_unit: mg, dose_value: 1, dose_unit: "{tablet}", frequency: 3, period: 1, period_unit: d, duration_days: 3, route: oral}]
+- id: hw-03
+  language: en
+  text: "Syp Synthamol Suspension 2.5 ml TDS"
+  gold: [{drug_text: Synthamol Suspension, dose_value: 2.5, dose_unit: mL, frequency: 3, period: 1, period_unit: d, route: oral}]
+- id: hw-04
+  language: en
+  text: "1. Tab Synfarin 5 OD\n2. Tab Synprazole 20 BD before food"
+  gold:
+    - {drug_text: Synfarin 5, dose_value: 1, dose_unit: "{tablet}", frequency: 1, period: 1, period_unit: d, route: oral}
+    - {drug_text: Synprazole 20, dose_value: 1, dose_unit: "{tablet}", frequency: 2, period: 1, period_unit: d, route: oral}
+- id: hw-05
+  language: hinglish
+  text: "Synformin 500 subah-sham khane ke baad"
+  gold: [{drug_text: Synformin 500, frequency: 2, period: 1, period_unit: d}]
+- id: hw-06
+  language: en
+  text: "Amoxicillin 500mg 1 cap TDS for 5 days"
+  gold: [{drug_text: Amoxicillin, strength_value: 500, strength_unit: mg, dose_value: 1, dose_unit: "{capsule}", frequency: 3, period: 1, period_unit: d, duration_days: 5}]
+- id: hw-07
+  language: en
+  text: "Paracetamol 650 1 tab SOS max 3 times a day"
+  gold: [{drug_text: Paracetamol 650, dose_value: 1, dose_unit: "{tablet}", frequency: 3, period: 1, period_unit: d, as_needed: true}]
+- id: hw-08
+  language: en
+  text: "Synaspirin 75 0-1-0"
+  gold: [{drug_text: Synaspirin 75, dose_value: 1, frequency: 1, period: 1, period_unit: d}]
+- id: hw-09
+  language: en
+  text: "Synlactone 25 1/2 tab OD"
+  gold: [{drug_text: Synlactone 25, dose_value: 0.5, dose_unit: "{tablet}", frequency: 1, period: 1, period_unit: d}]
+- id: hw-10
+  language: hinglish
+  text: "Synpril 10 ek goli roz subah"
+  gold: [{drug_text: Synpril 10, dose_value: 1, dose_unit: "{tablet}", frequency: 1, period: 1, period_unit: d}]
+- id: hw-11
+  language: en
+  text: "Synclar 500 BD x 1 week"
+  gold: [{drug_text: Synclar 500, frequency: 2, period: 1, period_unit: d, duration_days: 7}]
+- id: hw-12
+  language: en
+  text: "Syncefalex 500 q6h 5 days"
+  gold: [{drug_text: Syncefalex 500, frequency: 1, period: 6, period_unit: h, duration_days: 5}]
+- id: hw-13
+  language: en
+  text: "Synvastin 20 HS"
+  gold: [{drug_text: Synvastin 20, frequency: 1, period: 1, period_unit: d}]
+- id: hw-14
+  language: en
+  text: "Tab. Synthamol 500 1-1-1 x 3d"
+  gold: [{drug_text: Synthamol 500, dose_value: 1, dose_unit: "{tablet}", frequency: 3, period: 1, period_unit: d, duration_days: 3, route: oral}]
+- id: hw-15
+  language: en
+  text: "Synbrufen 400 1 tab after food when required"
+  gold: [{drug_text: Synbrufen 400, dose_value: 1, dose_unit: "{tablet}", as_needed: true}]
+- id: hw-16
+  language: en
+  text: "Metformin 500 mg BD, Glimepiride 1 mg OD"
+  gold:
+    - {drug_text: Metformin, strength_value: 500, strength_unit: mg, frequency: 2, period: 1, period_unit: d}
+    - {drug_text: Glimepiride, strength_value: 1, strength_unit: mg, frequency: 1, period: 1, period_unit: d}
+- id: hw-17
+  language: en
+  text: "Synformin 500 1-0-1; Synpril 10 0-0-1"
+  gold:
+    - {drug_text: Synformin 500, dose_value: 1, frequency: 2, period: 1, period_unit: d}
+    - {drug_text: Synpril 10, dose_value: 1, frequency: 1, period: 1, period_unit: d}
+- id: hw-18
+  language: en
+  text: "synthamol500 tds"
+  gold: [{drug_text: synthamol500, frequency: 3, period: 1, period_unit: d}]
+- id: hw-19
+  language: hinglish
+  text: "Synaprox 250 do baar din me"
+  gold: [{drug_text: Synaprox 250, frequency: 2, period: 1, period_unit: d}]
+- id: hw-20
+  language: hinglish
+  text: "Synamox 500 teen baar roz 5 din tak"
+  gold: [{drug_text: Synamox 500, frequency: 3, period: 1, period_unit: d, duration_days: 5}]
+- id: hw-21
+  language: en
+  text: "Tab Synthamol 500 SOS for fever"
+  gold: [{drug_text: Synthamol 500, as_needed: true, route: oral}]
+- id: hw-22
+  language: en
+  text: "Synfarin 2.5 mg OD"
+  gold: [{drug_text: Synfarin, strength_value: 2.5, strength_unit: mg, frequency: 1, period: 1, period_unit: d}]
+- id: hw-23
+  language: en
+  text: "Synprazole 20 30 min before breakfast OD"
+  gold: [{drug_text: Synprazole 20, frequency: 1, period: 1, period_unit: d}]
+- id: hw-24
+  language: hinglish
+  text: "Syp Synthamol Suspension 1 chammach din me teen baar"
+  gold: [{drug_text: Synthamol Suspension, dose_value: 5, dose_unit: mL, frequency: 3, period: 1, period_unit: d, route: oral}]
+- id: hw-25
+  language: en
+  text: "Synlactone 25 alternate days"
+  gold: [{drug_text: Synlactone 25, frequency: 1, period: 2, period_unit: d}]
+- id: hw-26
+  language: en
+  text: "Synthamol 500 2 tabs stat"
+  gold: [{drug_text: Synthamol 500, dose_value: 2, dose_unit: "{tablet}"}]
+- id: hw-27
+  language: en
+  text: "Synbrufen 400 BD x 3 days PO"
+  gold: [{drug_text: Synbrufen 400, frequency: 2, period: 1, period_unit: d, duration_days: 3, route: oral}]
+- id: hw-28
+  language: en
+  text: "Synclar 500 every 12 hrs for 7 days"
+  gold: [{drug_text: Synclar 500, frequency: 1, period: 12, period_unit: h, duration_days: 7}]
+- id: hw-29
+  language: hinglish
+  text: "Cap Syncefalex 500 din me char baar, 7 din"
+  gold: [{drug_text: Syncefalex 500, dose_value: 1, dose_unit: "{capsule}", frequency: 4, period: 1, period_unit: d, duration_days: 7, route: oral}]
+- id: hw-30
+  language: en
+  text: "Synvastin 20 at night"
+  gold: [{drug_text: Synvastin 20, frequency: 1, period: 1, period_unit: d}]

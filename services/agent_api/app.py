@@ -7,14 +7,15 @@ CDS Hooks routes, clinician actions, KB admin and analytics are added in Phase 4
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, Header, Request
-from fastapi.responses import JSONResponse
+from fastapi import Depends, FastAPI, Header, Query, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 from redis.asyncio import Redis
 from sqlalchemy import text
 
@@ -23,7 +24,7 @@ from knowledge_base.registry import KBRegistry, ReleaseWatcher
 from knowledge_base.repository import KBReleaseRepository
 from services.agent_api import cds_hooks, persistence, routes_admin
 from services.agent_api.deps import get_principal
-from services.agent_api.schemas import CheckRequest, CheckResponse, NormalizeRequest, ReadinessReport
+from services.agent_api.schemas import CheckRequest, CheckResponse, ExtractRequest, NormalizeRequest, ReadinessReport
 from services.agent_api.workflow import AppState, CheckWorkflow
 from services.common.auth import CLINICAL_ROLES, Principal, Role, TokenVerifier, can_access_patient, require_any_role
 from services.common.config import Settings, get_settings
@@ -31,6 +32,7 @@ from services.common.db import create_engine, session_factory
 from services.common.errors import (
     AuthorizationError,
     DependencyUnavailableError,
+    DomainError,
     NotFoundError,
     ValidationFailedError,
 )
@@ -41,8 +43,13 @@ from services.context.access import FacilityResolver, FhirCareTeamResolver
 from services.context.cache import RedisCache
 from services.context.fhir_client import FHIRClient
 from services.context.service import ContextService
+from services.llm_gateway.client import OpenAICompatibleClient
+from services.llm_gateway.gateway import LLMGateway
+from services.llm_gateway.models import ExtractionResult, Language
+from services.llm_gateway.templates import template_explanation
 from services.normalizer.models import NormalisationResult
 from services.rule_engine.policy import load_policy
+from services.rule_engine.prioritise import Tier
 from services.rule_engine.version import ENGINE_VERSION
 
 __all__ = ["build_state", "create_app", "get_principal"]
@@ -85,6 +92,8 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
         sessions=sessions,
     )
     state.fhir = fhir  # type: ignore[attr-defined]  # readiness probe
+    llm_client = OpenAICompatibleClient(settings.llm) if settings.llm.base_url else None
+    state.llm = LLMGateway(settings.llm, llm_client)
     closables: list[Any] = [fhir.aclose, redis.aclose, engine.dispose]
     if settings.database.kb_admin_url is not None:
         kb_engine = create_engine(settings.database.model_copy(update={"url": settings.database.kb_admin_url}))
@@ -193,13 +202,9 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
             raise ValidationFailedError("Idempotency-Key header is required.")
         return await CheckWorkflow(_state(request)).run(principal, body, idempotency_key)
 
-    @app.get("/v1/checks/{check_id}", tags=["checks"], response_model=CheckResponse)
-    async def get_check(
-        check_id: uuid.UUID, request: Request, principal: Annotated[Principal, Depends(get_principal)]
-    ) -> CheckResponse:
-        """Full stored result, including NOT_PERFORMED checks and reasons."""
+    async def load_authorised(s: AppState, principal: Principal, check_id: uuid.UUID) -> CheckResponse:
+        """Stored result if the caller may read it (requester, auditor, or care relationship); audited."""
         require_any_role(principal, {*CLINICAL_ROLES, Role.AUDITOR})
-        s = _state(request)
         if s.sessions is None:
             raise DependencyUnavailableError("db", "Check results store unavailable.")
         async with s.sessions() as session, session.begin():
@@ -219,9 +224,78 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
             )
             return CheckResponse.model_validate(row.result_json)
 
+    @app.get("/v1/checks/{check_id}", tags=["checks"], response_model=CheckResponse)
+    async def get_check(
+        check_id: uuid.UUID, request: Request, principal: Annotated[Principal, Depends(get_principal)]
+    ) -> CheckResponse:
+        """Full stored result, including NOT_PERFORMED checks and reasons."""
+        return await load_authorised(_state(request), principal, check_id)
+
+    @app.get("/v1/checks/{check_id}/explanations", tags=["checks"])
+    async def explanations(
+        check_id: uuid.UUID,
+        request: Request,
+        principal: Annotated[Principal, Depends(get_principal)],
+        language: Annotated[Language, Query()] = Language.EN,
+    ) -> StreamingResponse:
+        """Server-Sent Events: one ``explanation`` event per visible finding (interruptive first), then ``done``.
+
+        Explanations are produced asynchronously (S8): verified LLM output, or the template fallback.
+        """
+        s = _state(request)
+        res = await load_authorised(s, principal, check_id)
+        try:
+            kb: InMemoryKB | None = s.registry.current()
+            gateway = s.gateway
+        except DomainError:  # no KB lexicon to verify against -> templates only
+            kb, gateway = None, LLMGateway(s.settings.llm, None)
+        findings = {f.id: f for f in res.findings}
+        order = {Tier.INTERRUPTIVE: 0, Tier.PASSIVE: 1, Tier.INFO: 2}
+        visible = sorted(
+            (a for a in res.alerts if a.tier in order and a.primary),
+            key=lambda a: (order[a.tier], a.final_severity.rank, a.finding_id),
+        )
+
+        async def one(fid: str) -> str:
+            f = findings[fid]
+            exp = await gateway.explain(f, language, kb) if kb is not None else template_explanation(f, language)
+            return "event: explanation\ndata: " + exp.model_dump_json() + "\n\n"
+
+        async def stream() -> AsyncIterator[str]:
+            tasks = [asyncio.create_task(one(a.finding_id)) for a in visible]
+            try:
+                for done in asyncio.as_completed(tasks):
+                    yield await done
+            finally:
+                for t in tasks:
+                    t.cancel()
+            yield "event: done\ndata: " + json.dumps({"count": len(visible)}) + "\n\n"
+
+        return StreamingResponse(
+            stream(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+        )
+
+    @app.post("/v1/extract/medication-orders", tags=["extract"], response_model=ExtractionResult)
+    async def extract_orders(
+        body: ExtractRequest, request: Request, principal: Annotated[Principal, Depends(get_principal)]
+    ) -> ExtractionResult:
+        """Free text / transcript -> draft orders. Drafts always need the doctor's confirmation before a check."""
+        require_any_role(principal, CLINICAL_ROLES)
+        s = _state(request)
+        kb = s.registry.current()
+        result = await s.gateway.extract_orders(body.text, s.normaliser(kb))
+        ranked = [
+            d.model_copy(update={"normalisation": await s.gateway.rank(d.order.drug_text, d.normalisation)})
+            for d in result.drafts
+        ]
+        return result.model_copy(update={"drafts": tuple(ranked)})
+
     @app.post("/v1/normalize", tags=["normalise"], response_model=NormalisationResult)
     async def normalize(
-        body: NormalizeRequest, request: Request, principal: Annotated[Principal, Depends(get_principal)]
+        body: NormalizeRequest,
+        request: Request,
+        principal: Annotated[Principal, Depends(get_principal)],
+        rank: Annotated[bool, Query()] = False,
     ) -> NormalisationResult:
         """Product text/code → KB candidates with confidence (for the UI's selection step)."""
         require_any_role(principal, {*CLINICAL_ROLES, Role.SYSTEM})
@@ -229,6 +303,8 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
         kb = s.registry.current()
         t0 = time.perf_counter()
         res = s.normaliser(kb).resolve(text=body.text, code=body.code, strength=body.strength)
+        if rank and body.text:
+            res = await s.gateway.rank(body.text, res)
         log.info("normalise.done", status=res.status.value, ms=round((time.perf_counter() - t0) * 1000, 2))
         return res
 

@@ -158,6 +158,23 @@ class CDSSettings(BaseModel):
     app_url: str = "http://localhost:5173/launch"
 
 
+class LLMSettings(BaseModel):
+    """Self-hosted LLM (vLLM, OpenAI-compatible API). No PHI ever leaves hospital infrastructure."""
+
+    model_config = ConfigDict(frozen=True)
+
+    #: e.g. http://vllm.som.internal:8000 ; None disables the LLM (rule-based / template fallbacks).
+    base_url: str | None = None
+    model: str = "TODO(decision): self-hosted open-weight instruct model"
+    api_key: SecretStr | None = None
+    #: "response_format" (OpenAI json_schema) or "guided_json" (vLLM extra parameter).
+    guided_decoding: str = Field(default="response_format", pattern="^(response_format|guided_json)$")
+    explanation_timeout_s: float = Field(default=3.0, gt=0)
+    extraction_timeout_s: float = Field(default=5.0, gt=0)
+    ranking_timeout_s: float = Field(default=1.5, gt=0)
+    max_input_chars: int = Field(default=2000, ge=100, le=20_000)
+
+
 class TelemetrySettings(BaseModel):
     """Logging and tracing settings."""
 
@@ -202,6 +219,7 @@ class Settings(BaseSettings):
     redis: RedisSettings = RedisSettings()
     access: AccessSettings = AccessSettings()
     cds: CDSSettings = CDSSettings()
+    llm: LLMSettings = LLMSettings()
     thresholds: ClinicalThresholds = ClinicalThresholds()
 
     def assert_safe_for_environment(self) -> None:

@@ -48,6 +48,7 @@ from services.context.assemble import AssembledContext, assemble
 from services.context.cache import Cache
 from services.context.fhir_client import FHIRNotFoundError
 from services.context.service import ContextService, FetchedContext
+from services.llm_gateway.gateway import LLMGateway
 from services.normalizer.models import NormalisationResult
 from services.normalizer.normaliser import Normaliser, NormaliserConfig
 from services.normalizer.routes import route_from
@@ -87,8 +88,15 @@ class AppState:
     sessions: async_sessionmaker[AsyncSession] | None
     #: Sessions as the KB-admin DB role (KB import/activation only); None disables the KB admin API.
     kb_sessions: async_sessionmaker[AsyncSession] | None = None
+    #: LLM gateway (None → template / rule-based fallbacks only).
+    llm: LLMGateway | None = None
     clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)
     _normalisers: dict[str, Normaliser] = field(default_factory=dict)
+
+    @property
+    def gateway(self) -> LLMGateway:
+        """The configured gateway, or a fallback-only one."""
+        return self.llm or LLMGateway(self.settings.llm, None)
 
     def normaliser(self, kb: InMemoryKB) -> Normaliser:
         """Normaliser for this KB release (rebuilt when the release changes)."""
