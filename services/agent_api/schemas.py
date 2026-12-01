@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from services.llm_gateway.models import ExtractionResult
 from services.normalizer.models import Candidate, ResolutionMethod, ResolutionStatus
 from services.normalizer.units import Quantity
 from services.rule_engine.inputs import ActivityLabel, EvidenceSource, Timing
@@ -140,3 +141,11 @@ class ExtractRequest(_M):
     """``POST /v1/extract/medication-orders`` body (free text or ASR transcript)."""
 
     text: Annotated[str, StringConstraints(min_length=1, max_length=20_000)]
+
+
+class DictationResult(_M):
+    """``POST /v1/extract/medication-orders/audio`` response: the transcript (for the doctor to
+    read and correct) and the draft orders extracted from it. Drafts always need confirmation."""
+
+    transcript: str
+    extraction: ExtractionResult

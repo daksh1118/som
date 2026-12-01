@@ -62,6 +62,15 @@ The app opens **inside the hospital's existing records system**. It has six scre
 
 ---
 
+## Voice dictation (optional, switched off)
+
+- A doctor can **speak** an order instead of typing it. A speech program on **our own servers** turns it into text.
+- The doctor always **sees the text** and **confirms** each medicine before anything is checked.
+- If the speech program is off or broken, the app simply says **"type the order instead"**.
+- Recordings are **never saved**.
+
+---
+
 ## How we tested it
 
 - **About 900 automatic tests** check the system works correctly. They all pass.

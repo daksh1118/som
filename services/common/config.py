@@ -197,6 +197,26 @@ class LLMSettings(BaseModel):
     max_input_chars: int = Field(default=2000, ge=100, le=20_000)
 
 
+class ASRSettings(BaseModel):
+    """Optional self-hosted speech-to-text for doctor dictation (OpenAI-compatible
+    ``/v1/audio/transcriptions``, e.g. a Whisper-class model served in the hospital network).
+
+    ``base_url`` None disables dictation: the endpoint answers 503 and the doctor types instead.
+    Audio and transcripts are PHI: never stored, logged or sent outside hospital infrastructure.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    base_url: str | None = None
+    model: str = "TODO(decision): self-hosted Whisper-class speech model"
+    api_key: SecretStr | None = None
+    timeout_s: float = Field(default=15.0, gt=0)
+    #: Upper bound on one upload (about 2–3 minutes of compressed speech).
+    max_audio_bytes: int = Field(default=5_000_000, ge=10_000, le=50_000_000)
+    #: Prompt hint for the recogniser (drug names, Indian prescription shorthand). Not PHI.
+    vocabulary_hint: str = "Tab Cap Syp Inj OD BD TDS HS SOS 1-0-1 mg mcg ml"
+
+
 class TerminologySettings(BaseModel):
     """FHIR terminology server (e.g. Snowstorm with SNOMED CT + India extension) for SNOMED subsumption.
 
@@ -283,6 +303,7 @@ class Settings(BaseSettings):
     access: AccessSettings = AccessSettings()
     cds: CDSSettings = CDSSettings()
     llm: LLMSettings = LLMSettings()
+    asr: ASRSettings = ASRSettings()
     terminology: TerminologySettings = TerminologySettings()
     retention: RetentionSettings = RetentionSettings()
     thresholds: ClinicalThresholds = ClinicalThresholds()
@@ -306,6 +327,8 @@ class Settings(BaseSettings):
             problems.append("telemetry.patient_id_hash_key must be provisioned from Vault/KMS")
         if self.access.care_relationship != "fhir_careteam":
             problems.append("access.care_relationship must be 'fhir_careteam' in production")
+        if self.asr.base_url and self.asr.model.startswith("TODO"):
+            problems.append("asr.model must name the approved speech model when dictation is enabled")
         if problems:
             raise ConfigurationError("; ".join(problems))
 

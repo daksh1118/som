@@ -25,8 +25,16 @@ from fastapi.testclient import TestClient
 from hypothesis import HealthCheck, settings
 
 from services.agent_api.app import create_app, get_principal
+from services.asr.client import AUDIO_TYPES
 from tests.fhir_fake import FakeFHIR
 from tests.unit.test_api import DOCTOR, build
+
+
+@schemathesis.serializer(*sorted(AUDIO_TYPES))
+def _audio(_ctx: Any, value: Any) -> bytes:
+    """Dictation uploads: generated binary strings are sent as raw bytes."""
+    return value if isinstance(value, bytes) else str(value).encode()
+
 
 _client, _state = build(FakeFHIR())
 APP = create_app(_state)

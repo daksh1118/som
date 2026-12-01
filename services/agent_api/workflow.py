@@ -38,6 +38,7 @@ from services.agent_api.schemas import (
     MedicineView,
     StepTrace,
 )
+from services.asr.client import SpeechToText
 from services.common import metrics
 from services.common.auth import CLINICAL_ROLES, Principal, Role, can_access_patient, require_any_role
 from services.common.breaker import CircuitBreaker
@@ -94,6 +95,8 @@ class AppState:
     kb_sessions: async_sessionmaker[AsyncSession] | None = None
     #: LLM gateway (None → template / rule-based fallbacks only).
     llm: LLMGateway | None = None
+    #: Speech-to-text for dictation (None → dictation disabled, 503; typing always works).
+    asr: SpeechToText | None = None
     #: SNOMED subsumption (None or unconfigured → exact condition-code matching).
     terminology: TerminologyService | None = None
     clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)

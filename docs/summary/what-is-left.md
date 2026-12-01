@@ -48,6 +48,7 @@ The tech team is **waiting** on these. Each one unblocks real work.
 | ☐ | **How long to keep patient data** | The clean-up job stays off until this is decided |
 | ☐ | **Is deleting a patient's data enough** if a scrambled code for them stays in the tamper-proof log? | Legal answer needed for privacy-law requests |
 | ☐ | **Which AI model** to run on our own servers | Plain-language explanations need it (the system works without it, using standard text) |
+| ☐ | **Which speech-recognition program** to run on our own servers (only if we want voice dictation) | Doctors could speak orders instead of typing (optional) |
 | ☐ | **Medicine-name dictionary service** (needs a licence) | Makes illness matching more complete |
 | ☐ | **Login setup** with each hospital's records system | Doctors need to sign in through it |
 | ☐ | **Which hospitals and records systems** connect first | Each one needs a separate setup |
@@ -77,7 +78,10 @@ Things we built but **could not fully test on our laptop**:
 
 - [ ] Manual testing with **screen readers** and **high zoom** (for users with disabilities)
 - [ ] Translate the **app screens** into Hindi or other languages (if management decides to)
-- [ ] **Voice dictation** for doctors (optional feature, not started)
+- [ ] **Voice dictation** for doctors (optional). The behind-the-scenes part is **built and switched off**. Still needed:
+  - management picks the **speech-recognition program** to run on our own servers
+  - doctors test how well it understands Indian prescriptions (medicine names, accents) before it is switched on
+  - a **"record" button** in the app (not built yet)
 
 ---
 

@@ -23,8 +23,16 @@ from knowledge_base.registry import KBRegistry, ReleaseWatcher
 from knowledge_base.repository import KBReleaseRepository
 from services.agent_api import audit, cds_hooks, persistence, routes_admin, routes_ui
 from services.agent_api.deps import get_principal
-from services.agent_api.schemas import CheckRequest, CheckResponse, ExtractRequest, NormalizeRequest, ReadinessReport
+from services.agent_api.schemas import (
+    CheckRequest,
+    CheckResponse,
+    DictationResult,
+    ExtractRequest,
+    NormalizeRequest,
+    ReadinessReport,
+)
 from services.agent_api.workflow import AppState, CheckWorkflow
+from services.asr.client import AUDIO_TYPES, ASRUnavailableError, AudioTooLargeError, WhisperClient, media_type
 from services.common import metrics
 from services.common.auth import CLINICAL_ROLES, Principal, Role, TokenVerifier, can_access_patient, require_any_role
 from services.common.breaker import CircuitBreaker
@@ -99,6 +107,10 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
     llm_client = OpenAICompatibleClient(settings.llm) if settings.llm.base_url else None
     state.llm = LLMGateway(settings.llm, llm_client)
     closables: list[Any] = [fhir.aclose, redis.aclose, engine.dispose]
+    if settings.asr.base_url:
+        asr = WhisperClient(settings.asr)
+        state.asr = asr
+        closables.append(asr.aclose)
     term_client = TerminologyClient(settings.terminology) if settings.terminology.base_url else None
     state.terminology = TerminologyService(term_client, cache, settings.terminology)
     if term_client is not None:
@@ -327,9 +339,67 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
     ) -> ExtractionResult:
         """Free text / transcript -> draft orders. Drafts always need the doctor's confirmation before a check."""
         require_any_role(principal, CLINICAL_ROLES)
+        return await _extract(_state(request), body.text)
+
+    @app.post(
+        "/v1/extract/medication-orders/audio",
+        tags=["extract"],
+        response_model=DictationResult,
+        openapi_extra={
+            "requestBody": {
+                "required": True,
+                "content": {t: {"schema": {"type": "string", "format": "binary"}} for t in sorted(AUDIO_TYPES)},
+            }
+        },
+    )
+    async def dictate_orders(
+        request: Request,
+        principal: Annotated[Principal, Depends(get_principal)],
+        language: Annotated[Literal["en", "hi"] | None, Query()] = None,
+    ) -> DictationResult:
+        """Recorded dictation -> transcript + draft orders (optional; needs the self-hosted speech server).
+
+        Answers 503 when dictation is off or the speech server is down: the doctor types instead.
+        Audio is never stored; the transcript is returned for the doctor to read and correct.
+        """
+        require_any_role(principal, CLINICAL_ROLES)
         s = _state(request)
+        try:
+            content_type = media_type(request.headers.get("content-type"))
+            if s.asr is None:
+                raise ASRUnavailableError("Dictation is not enabled at this site. Type the order instead.")  # noqa: TRY301 (one metrics path)
+            audio = await _read_limited(request, s.settings.asr.max_audio_bytes)
+            if not audio:
+                raise ValidationFailedError("The recording is empty.")
+            transcript = await s.asr.transcribe(audio, content_type, language)
+        except ASRUnavailableError:
+            metrics.DICTATIONS.labels(outcome="disabled" if s.asr is None else "unavailable").inc()
+            if s.asr is not None:
+                metrics.degraded("asr", "type_instead")
+            raise
+        except DomainError:
+            metrics.DICTATIONS.labels(outcome="rejected").inc()
+            raise
+        if not transcript:
+            metrics.DICTATIONS.labels(outcome="rejected").inc()
+            raise ValidationFailedError("No speech was recognised. Try again or type the order.")
+        metrics.DICTATIONS.labels(outcome="transcribed").inc()
+        return DictationResult(transcript=transcript, extraction=await _extract(s, transcript[:20_000]))
+
+    async def _read_limited(request: Request, limit: int) -> bytes:
+        declared = request.headers.get("content-length")
+        if declared is not None and declared.isdigit() and int(declared) > limit:
+            raise AudioTooLargeError(f"The recording is larger than {limit} bytes.")
+        buf = bytearray()
+        async for chunk in request.stream():
+            buf += chunk
+            if len(buf) > limit:
+                raise AudioTooLargeError(f"The recording is larger than {limit} bytes.")
+        return bytes(buf)
+
+    async def _extract(s: AppState, text_in: str) -> ExtractionResult:
         kb = s.registry.current()
-        result = await s.gateway.extract_orders(body.text, s.normaliser(kb))
+        result = await s.gateway.extract_orders(text_in, s.normaliser(kb))
         ranked = [
             d.model_copy(update={"normalisation": await s.gateway.rank(d.order.drug_text, d.normalisation)})
             for d in result.drafts

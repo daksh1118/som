@@ -59,3 +59,13 @@ exposed failure modes that unit tests could not.
 * The 200 req/s-per-pod target needs a staging run on reference hardware (load-test report).
 * The terminology integration needs the Snowstorm deployment and SNOMED CT India extension licence.
 * An outage window of the DB means unrecorded results (visible to clinicians and alerted).
+
+## Addendum: optional dictation (2026-12-01)
+
+`POST /v1/extract/medication-orders/audio` takes a raw audio body (webm/ogg/wav/mp3/m4a/flac, at most
+`asr.max_audio_bytes`) and sends it to a self-hosted OpenAI-compatible transcription server
+(`SOM_ASR__BASE_URL`, Whisper-class model). The transcript goes through the existing extraction path
+(principle 2a) and is returned with the drafts so the doctor can correct it. Off by default: 503
+`asr-unavailable`, so typing is always the fallback. Audio and transcripts are never stored or
+logged. Production refuses an unnamed model. The model choice and an accuracy acceptance test on
+Indian prescription speech are open decisions (hazard H-ASR-01). The UI record button is not built yet.

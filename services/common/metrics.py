@@ -90,7 +90,12 @@ HTTP_DURATION = Histogram(
     buckets=LATENCY_BUCKETS,
 )
 
-DEPENDENCIES: Final = frozenset({"fhir", "terminology", "llm", "db", "cache", "access", "kb"})
+DEPENDENCIES: Final = frozenset({"fhir", "terminology", "llm", "asr", "db", "cache", "access", "kb"})
+DICTATIONS = Counter(
+    "som_dictations_total",
+    "Dictation uploads by outcome (transcribed / disabled / unavailable / rejected).",
+    ["outcome"],
+)
 
 
 def degraded(dependency: str, mode: str) -> None:
