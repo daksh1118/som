@@ -19,6 +19,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     DateTime,
+    Double,
     ForeignKey,
     Index,
     Integer,
@@ -165,4 +166,31 @@ class IdempotencyRow(AppBase):
     created_at: Mapped[dt.datetime] = _now()
 
 
-RLS_TABLES = ("check_run", "finding", "clinician_action", "audit_chain", "fhir_outbox", "idempotency")
+class RiskShadowScoreRow(AppBase):
+    """``app.risk_shadow_score`` (migration 0007): one shadow risk-model prediction per check.
+
+    Never shown to clinicians. Holds no patient reference (joined through ``check_run_id``), so it
+    follows the check run through retention and erasure. Append-only.
+    """
+
+    __tablename__ = "risk_shadow_score"
+    __table_args__ = (
+        Index("ix_risk_shadow_score_run", "check_run_id"),
+        CheckConstraint("probability >= 0 AND probability <= 1", name="probability_range"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(128))
+    check_run_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("check_run.id", ondelete="RESTRICT"))
+    model_id: Mapped[str] = mapped_column(String(128))
+    feature_set_version: Mapped[str] = mapped_column(String(16))
+    probability: Mapped[float] = mapped_column(Double)
+    band: Mapped[str] = mapped_column(String(8))
+    top_factors: Mapped[list[Any]] = mapped_column(JSONB)
+    features: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[dt.datetime] = _now()
+
+
+RLS_TABLES = (
+    "check_run", "finding", "clinician_action", "audit_chain", "fhir_outbox", "idempotency", "risk_shadow_score",
+)

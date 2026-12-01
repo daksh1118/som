@@ -52,6 +52,7 @@ from services.agent_api.db_models import (
     FhirOutboxRow,
     FindingRow,
     IdempotencyRow,
+    RiskShadowScoreRow,
 )
 from services.common.config import DatabaseSettings, RetentionSettings, get_settings
 from services.common.db import create_engine, session_factory
@@ -72,6 +73,7 @@ class PurgeReport:
     actions: int = 0
     outbox: int = 0
     idempotency: int = 0
+    shadow_scores: int = 0
 
 
 def _cutoff(now: dt.datetime, days: int | None) -> dt.datetime | None:
@@ -106,6 +108,9 @@ async def _purge_check_runs(
                 report.check_runs = int(n_runs or 0)
                 report.findings = int(await session.scalar(
                     select(func.count()).select_from(FindingRow).where(FindingRow.check_run_id.in_(runs_sel))) or 0)
+                report.shadow_scores = int(await session.scalar(
+                    select(func.count()).select_from(RiskShadowScoreRow).where(
+                        RiskShadowScoreRow.check_run_id.in_(runs_sel))) or 0)
                 report.actions = int(await session.scalar(
                     select(func.count()).select_from(ClinicianActionRow).where(ClinicianActionRow.finding_id.in_(
                         select(FindingRow.id).where(FindingRow.check_run_id.in_(runs_sel))))) or 0)
@@ -126,11 +131,12 @@ async def _purge_check_runs(
             findings = await _delete(session, delete(FindingRow).where(FindingRow.check_run_id.in_(ids)))
             outbox = await _delete(session, delete(FhirOutboxRow).where(FhirOutboxRow.check_run_id.in_(ids)))
             idem = await _delete(session, delete(IdempotencyRow).where(IdempotencyRow.check_run_id.in_(ids)))
+            shadow = await _delete(session, delete(RiskShadowScoreRow).where(RiskShadowScoreRow.check_run_id.in_(ids)))
             runs = await _delete(session, delete(CheckRunRow).where(CheckRunRow.id.in_(ids)))
             await audit.append(
                 session, tenant,
                 {**event, "check_runs": runs, "findings": findings, "actions": actions, "outbox": outbox,
-                 "idempotency": idem},
+                 "idempotency": idem, "shadow_scores": shadow},
                 now, shard_key=uuid.uuid4().hex,
             )
             report.check_runs += runs
@@ -138,6 +144,7 @@ async def _purge_check_runs(
             report.actions += actions
             report.outbox += outbox
             report.idempotency += idem
+            report.shadow_scores += shadow
             log.info("retention.batch", scope=event.get("scope"), rows=runs)
 
 
@@ -175,6 +182,8 @@ async def export_patient(factory: async_sessionmaker[AsyncSession], tenant: str,
             findings = (await session.scalars(select(FindingRow).where(FindingRow.check_run_id == r.id))).all()
             actions = (await session.scalars(select(ClinicianActionRow).where(
                 ClinicianActionRow.finding_id.in_([f.id for f in findings])))).all() if findings else []
+            shadow = (await session.scalars(
+                select(RiskShadowScoreRow).where(RiskShadowScoreRow.check_run_id == r.id))).all()
             out.append({
                 "check_run_id": str(r.id), "started_at": r.started_at.isoformat(), "status": r.status,
                 "engine_version": r.engine_version, "kb_version": r.kb_version,
@@ -182,6 +191,9 @@ async def export_patient(factory: async_sessionmaker[AsyncSession], tenant: str,
                 "actions": [{"finding_id": str(a.finding_id), "action": a.action,
                              "override_reason_code": a.override_reason_code, "comment": a.comment,
                              "at": a.at.isoformat()} for a in actions],
+                "shadow_risk_scores": [{"model_id": x.model_id, "probability": x.probability, "band": x.band,
+                                        "top_factors": x.top_factors, "at": x.created_at.isoformat()}
+                                       for x in shadow],
             })
         await audit.append(session, tenant, {"type": "patient.exported", "patient_ref": patient_ref,
                                               "check_runs": len(out)}, dt.datetime.now(dt.UTC))

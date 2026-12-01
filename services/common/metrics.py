@@ -91,6 +91,14 @@ HTTP_DURATION = Histogram(
 )
 
 DEPENDENCIES: Final = frozenset({"fhir", "terminology", "llm", "asr", "db", "cache", "access", "kb"})
+RISK_SHADOW = Counter(
+    "som_risk_shadow_total",
+    "Shadow risk-model scores by outcome (saved / failed / not_saved) and band (low / medium / high / none).",
+    ["outcome", "band"],
+)
+RISK_MODEL_LOADED = Gauge(
+    "som_risk_model_loaded", "1 if a shadow risk model is loaded in this process.", multiprocess_mode="min"
+)
 DICTATIONS = Counter(
     "som_dictations_total",
     "Dictation uploads by outcome (transcribed / disabled / unavailable / rejected).",

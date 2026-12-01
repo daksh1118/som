@@ -72,6 +72,22 @@ The app opens **inside the hospital's existing records system**. It has six scre
 
 ---
 
+## Our own AI risk model (in "shadow mode")
+
+- Our team can **train our own AI model** that guesses how likely a patient is to be **harmed by their medicines**.
+- It works for **any medicine**, because it looks at the *type* of medicine, not the brand.
+- It runs in **shadow mode**: every check gets a score that is **saved for study**. **No doctor sees it.**
+- The warnings doctors see still come **only from the fixed rules**. The AI can't hide or change a warning.
+- Each trained model comes with a **report card** (how accurate it was on cases it hadn't seen).
+- A **comparison report** checks the model against **what really happened** to patients. It answers:
+  - Were "high risk" patients really harmed more often?
+  - Did the AI catch harmed patients that the rule warnings missed, or the other way round?
+  - Small groups (fewer than 5 patients) are hidden, so no one can be recognised.
+- Today it has only been trained on **made-up patients**, just to prove it works.
+- How to train it: `docs/operations/risk-model-training.md`
+
+---
+
 ## How we tested it
 
 - **About 900 automatic tests** check the system works correctly. They all pass.

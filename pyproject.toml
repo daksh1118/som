@@ -43,11 +43,16 @@ dev = [
     "fakeredis>=2.26",
     "schemathesis>=4.0",
 ]
+ml = [
+    "numpy>=2.1",
+    "scikit-learn>=1.6",
+]
 
 [project.scripts]
 som-kb = "knowledge_base.cli:main"
 som-study = "services.validation.cli:main"
 som-retention = "services.ops.retention:main"
+som-risk = "services.risk_model.cli:main"
 
 [build-system]
 requires = ["hatchling>=1.25"]
@@ -96,7 +101,7 @@ plugins = ["pydantic.mypy"]
 exclude = ["^web/", "^infra/"]
 
 [[tool.mypy.overrides]]
-module = ["alembic.*", "aiokafka.*"]
+module = ["alembic.*", "aiokafka.*", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

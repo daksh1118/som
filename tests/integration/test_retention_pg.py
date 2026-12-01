@@ -15,12 +15,15 @@ from sqlalchemy.pool import NullPool
 
 from services.agent_api import audit, persistence
 from services.agent_api.app import get_principal
-from services.agent_api.db_models import AuditChainRow, CheckRunRow, ClinicianActionRow, FindingRow
+from services.agent_api.db_models import AuditChainRow, CheckRunRow, ClinicianActionRow, FindingRow, RiskShadowScoreRow
 from services.common.config import RetentionSettings
 from services.ops.retention import erase_patient, export_patient, purge
+from services.risk_model import compare
+from services.risk_model.shadow import ShadowScorer
 from tests.fhir_fake import AS_OF, FakeFHIR
 from tests.integration.conftest import DB_URL
 from tests.unit.test_api import DOCTOR, body, build, draft
+from tests.unit.test_risk_model import hand_model
 
 TENANT = f"t-ret-{uuid.uuid4().hex[:6]}"
 PRINCIPAL = DOCTOR.model_copy(update={"tenant_id": TENANT})
@@ -54,8 +57,9 @@ def seeded(owner_engine: AsyncEngine) -> int:
                                      connect_args={"server_settings": {"role": "som_app"}})
     tc, state = build(FakeFHIR())
     state.sessions = async_sessionmaker(app_engine, expire_on_commit=False)
+    state.risk = ShadowScorer(hand_model(), lambda: state.sessions)
     tc.app.dependency_overrides[get_principal] = lambda: PRINCIPAL  # type: ignore[attr-defined]
-    with tc:
+    with tc:  # shutdown drains the background shadow saves
         r1 = tc.post("/v1/checks", json=body(draft("d1", "Synbrufen 400")), headers={"Idempotency-Key": "r1"}).json()
         tc.post("/v1/checks", json=body(draft("d1", "Synaspirin 75")), headers={"Idempotency-Key": "r2"})
         fid = uuid.uuid5(uuid.UUID(r1["id"]), r1["findings"][0]["id"])  # stored finding row id
@@ -64,7 +68,10 @@ def seeded(owner_engine: AsyncEngine) -> int:
     return 2
 
 
-async def _count(engine: AsyncEngine, model: type[CheckRunRow] | type[FindingRow] | type[ClinicianActionRow]) -> int:
+async def _count(
+    engine: AsyncEngine,
+    model: type[CheckRunRow] | type[FindingRow] | type[ClinicianActionRow] | type[RiskShadowScoreRow],
+) -> int:
     async with engine.connect() as conn:
         return int(await conn.scalar(select(func.count()).select_from(model).where(model.tenant_id == TENANT)) or 0)
 
@@ -85,7 +92,8 @@ async def test_dry_run_counts_and_execute_deletes(
 
     (done,) = await purge(factory, [TENANT], settings, execute=True, clock=later)
     assert done.check_runs == seeded and done.actions == 1 and done.findings == dry.findings
-    for model in (CheckRunRow, FindingRow, ClinicianActionRow):
+    assert done.shadow_scores == seeded
+    for model in (CheckRunRow, FindingRow, ClinicianActionRow, RiskShadowScoreRow):
         assert await _count(owner_engine, model) == 0
 
     async with async_sessionmaker(owner_engine)() as s, s.begin():
@@ -130,6 +138,30 @@ async def test_guards(seeded: int, owner_engine: AsyncEngine, purge_engine: Asyn
         assert (await audit.verify_chain(s, TENANT)).valid
 
 
+async def test_comparison_report_reads_saved_shadow_scores(seeded: int, owner_engine: AsyncEngine) -> None:
+    async with owner_engine.connect() as conn:
+        runs = (await conn.scalars(
+            select(RiskShadowScoreRow.check_run_id).where(RiskShadowScoreRow.tenant_id == TENANT)
+        )).all()
+    assert len(runs) >= seeded
+    outcomes = {run: i % 2 for i, run in enumerate(runs[1:])} | {uuid.uuid4(): 1}  # one unscored, one unknown
+    app_engine = create_async_engine(str(DB_URL), poolclass=NullPool,
+                                     connect_args={"server_settings": {"role": "som_app"}})
+    try:
+        factory = async_sessionmaker(app_engine, expire_on_commit=False)
+        ((records, source),) = await compare.from_shadow(factory, TENANT, outcomes)
+        assert source.model_id == hand_model().model_id and source.kind == "saved shadow scores"
+        assert len(records) == len(runs) - 1 and all(r.at is not None for r in records)
+        assert source.shadow_without_outcome == 1 and source.outcomes_without_shadow == 1
+        report = compare.build(records, source)
+        assert report["period"] is not None and any("Few cases" in w for w in report["warnings"])
+        assert await compare.from_shadow(factory, "t-other-tenant", outcomes) == []  # row-level security
+        later = AS_OF + dt.timedelta(days=3650)
+        assert await compare.from_shadow(factory, TENANT, outcomes, since=later) == []
+    finally:
+        await app_engine.dispose()
+
+
 async def test_patient_export_and_erasure(seeded: int, owner_engine: AsyncEngine, purge_engine: AsyncEngine) -> None:
     factory = async_sessionmaker(purge_engine, expire_on_commit=False)
     ref = "Patient/p1"
@@ -137,9 +169,12 @@ async def test_patient_export_and_erasure(seeded: int, owner_engine: AsyncEngine
     exported = await export_patient(factory, TENANT, ref)
     assert len(exported["check_runs"]) == seeded
     assert any(r["actions"] for r in exported["check_runs"])  # the accept is included
+    assert all(len(r["shadow_risk_scores"]) == 1 for r in exported["check_runs"])  # one shadow score per run
+    assert await _count(owner_engine, RiskShadowScoreRow) == seeded
 
     dry = await erase_patient(factory, TENANT, ref, execute=False)
     assert dry.check_runs == seeded and await _count(owner_engine, CheckRunRow) == seeded
+    assert dry.shadow_scores == seeded
     assert (await erase_patient(factory, TENANT, "Patient/someone-else", execute=True)).check_runs == 0
 
     done = await erase_patient(factory, TENANT, ref, execute=True, batch=1)

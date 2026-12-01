@@ -30,15 +30,19 @@ def test_entry_hash_deterministic_and_chained() -> None:
 
 
 def test_migrations_cover_every_app_table() -> None:
-    """0002 creates every app table; later revisions only ALTER. The live-DB drift test
-    (tests/integration/test_migrations.py) is the authoritative model ↔ schema check."""
-    spec = importlib.util.spec_from_file_location("m0002", REPO / "migrations" / "versions" / "0002_app_schema.py")
-    assert spec is not None and spec.loader is not None
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    created = {stmt.split("CREATE TABLE app.")[1].split()[0] for stmt in module.DDL if "CREATE TABLE app." in stmt}
+    """Every app table is created by a migration (0002, or a later one with its own DDL) with RLS.
+    The live-DB drift test (tests/integration/test_migrations.py) is the authoritative check."""
+    created: set[str] = set()
+    rls: set[str] = set()
+    for name in ("0002_app_schema", "0007_risk_shadow_score"):
+        spec = importlib.util.spec_from_file_location(name, REPO / "migrations" / "versions" / f"{name}.py")
+        assert spec is not None and spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        created |= {stmt.split("CREATE TABLE app.")[1].split()[0] for stmt in module.DDL if "CREATE TABLE app." in stmt}
+        rls |= set(module.RLS_TABLES)
     assert created == {t.name for t in AppBase.metadata.sorted_tables}
-    assert set(module.RLS_TABLES) == created
+    assert rls == created
     sql = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head", "--sql"], cwd=REPO,
                          capture_output=True, text=True, check=True).stdout
     assert "ALTER TABLE app.finding ADD COLUMN suppression_key" in sql

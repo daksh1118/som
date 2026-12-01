@@ -55,6 +55,8 @@ async def main() -> None:
         if watcher is not None:
             watcher.cancel()
         await ops.stop()
+        if state.risk is not None:
+            await state.risk.drain()
         for close in closables:
             await close()
         await fhir.aclose()

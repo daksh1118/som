@@ -49,6 +49,8 @@ The tech team is **waiting** on these. Each one unblocks real work.
 | ☐ | **Is deleting a patient's data enough** if a scrambled code for them stays in the tamper-proof log? | Legal answer needed for privacy-law requests |
 | ☐ | **Which AI model** to run on our own servers | Plain-language explanations need it (the system works without it, using standard text) |
 | ☐ | **Which speech-recognition program** to run on our own servers (only if we want voice dictation) | Doctors could speak orders instead of typing (optional) |
+| ☐ | **What harm our AI risk model should predict** (e.g. hospital admission or a fall within 30 days) | The model can't be trained on real patients until this is defined |
+| ☐ | **Ethics approval and access to past patient records** for training the AI model | Real training data must be approved and de-identified first |
 | ☐ | **Medicine-name dictionary service** (needs a licence) | Makes illness matching more complete |
 | ☐ | **Login setup** with each hospital's records system | Doctors need to sign in through it |
 | ☐ | **Which hospitals and records systems** connect first | Each one needs a separate setup |
@@ -78,6 +80,11 @@ Things we built but **could not fully test on our laptop**:
 
 - [ ] Manual testing with **screen readers** and **high zoom** (for users with disabilities)
 - [ ] Translate the **app screens** into Hindi or other languages (if management decides to)
+- [ ] **Our own AI risk model**: built and runs in shadow mode (nobody sees it). Still needed:
+  - doctors agree **what harm it should predict**
+  - **real, approved patient data** to train it on
+  - run the **comparison report** (built) on real shadow scores for a few months, and doctors review it
+  - only after that: decide **whether anyone should ever see it**
 - [ ] **Voice dictation** for doctors (optional). It is **built, including the "record" button, and switched off**. Still needed:
   - management picks the **speech-recognition program** to run on our own servers
   - doctors test how well it understands Indian prescriptions (medicine names, accents) before it is switched on

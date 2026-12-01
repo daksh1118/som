@@ -58,6 +58,9 @@ from services.llm_gateway.gateway import LLMGateway
 from services.llm_gateway.models import ExplanationSource, ExtractionResult, Language
 from services.llm_gateway.templates import template_explanation
 from services.normalizer.models import NormalisationResult
+from services.risk_model.model import ModelRejectedError
+from services.risk_model.model import load as load_risk_model
+from services.risk_model.shadow import ShadowScorer
 from services.rule_engine.policy import load_policy, observation_codes
 from services.rule_engine.prioritise import Tier
 from services.rule_engine.version import ENGINE_VERSION
@@ -107,6 +110,7 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
     llm_client = OpenAICompatibleClient(settings.llm) if settings.llm.base_url else None
     state.llm = LLMGateway(settings.llm, llm_client)
     closables: list[Any] = [fhir.aclose, redis.aclose, engine.dispose]
+    state.risk = load_shadow_scorer(state, settings)
     if settings.asr.base_url:
         asr = WhisperClient(settings.asr)
         state.asr = asr
@@ -120,6 +124,23 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
         state.kb_sessions = session_factory(kb_engine)
         closables.append(kb_engine.dispose)
     return state, closables
+
+
+def load_shadow_scorer(state: AppState, settings: Settings) -> ShadowScorer | None:
+    """The shadow risk model, if configured. A bad model file is logged and skipped: never fatal."""
+    path = settings.risk_model.path
+    if path is None:
+        metrics.RISK_MODEL_LOADED.set(0)
+        return None
+    try:
+        model = load_risk_model(path, allow_synthetic=settings.risk_model.allow_synthetic)
+    except ModelRejectedError as exc:
+        metrics.RISK_MODEL_LOADED.set(0)
+        log.error("risk_model.rejected", reason=str(exc))
+        return None
+    metrics.RISK_MODEL_LOADED.set(1)
+    log.info("risk_model.loaded", model_id=model.model_id, synthetic=model.training.synthetic)
+    return ShadowScorer(model, lambda: state.sessions)
 
 
 async def start_kb(state: AppState, settings: Settings) -> asyncio.Task[None] | None:
@@ -178,6 +199,8 @@ def create_app(state: AppState | None = None, verifier: TokenVerifier | None = N
         yield
         if watcher_task is not None:
             watcher_task.cancel()
+        if app.state.som.risk is not None:
+            await app.state.som.risk.drain()
         for close in closables:
             await close()
 

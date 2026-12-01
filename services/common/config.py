@@ -217,6 +217,18 @@ class ASRSettings(BaseModel):
     vocabulary_hint: str = "Tab Cap Syp Inj OD BD TDS HS SOS 1-0-1 mg mcg ml"
 
 
+class RiskModelSettings(BaseModel):
+    """Hospital-trained patient risk model, scored in **shadow mode** only (never shown; ADR-0016).
+
+    ``path`` None disables it. A model trained on synthetic data loads only if ``allow_synthetic``.
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    path: Path | None = None
+    allow_synthetic: bool = False
+
+
 class TerminologySettings(BaseModel):
     """FHIR terminology server (e.g. Snowstorm with SNOMED CT + India extension) for SNOMED subsumption.
 
@@ -304,6 +316,7 @@ class Settings(BaseSettings):
     cds: CDSSettings = CDSSettings()
     llm: LLMSettings = LLMSettings()
     asr: ASRSettings = ASRSettings()
+    risk_model: RiskModelSettings = RiskModelSettings()
     terminology: TerminologySettings = TerminologySettings()
     retention: RetentionSettings = RetentionSettings()
     thresholds: ClinicalThresholds = ClinicalThresholds()
@@ -327,6 +340,8 @@ class Settings(BaseSettings):
             problems.append("telemetry.patient_id_hash_key must be provisioned from Vault/KMS")
         if self.access.care_relationship != "fhir_careteam":
             problems.append("access.care_relationship must be 'fhir_careteam' in production")
+        if self.risk_model.allow_synthetic:
+            problems.append("risk_model.allow_synthetic must be false in production")
         if self.asr.base_url and self.asr.model.startswith("TODO"):
             problems.append("asr.model must name the approved speech model when dictation is enabled")
         if problems:

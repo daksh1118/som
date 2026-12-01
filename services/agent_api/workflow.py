@@ -57,6 +57,7 @@ from services.llm_gateway.gateway import LLMGateway
 from services.normalizer.models import NormalisationResult
 from services.normalizer.normaliser import Normaliser, NormaliserConfig
 from services.normalizer.routes import route_from
+from services.risk_model.shadow import ShadowScorer
 from services.rule_engine.engine import evaluate
 from services.rule_engine.inputs import (
     ActivityLabel,
@@ -97,6 +98,8 @@ class AppState:
     llm: LLMGateway | None = None
     #: Speech-to-text for dictation (None → dictation disabled, 503; typing always works).
     asr: SpeechToText | None = None
+    #: Hospital-trained risk model in shadow mode (None → off). Never affects a check (ADR-0016).
+    risk: ShadowScorer | None = None
     #: SNOMED subsumption (None or unconfigured → exact condition-code matching).
     terminology: TerminologyService | None = None
     clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC)
@@ -348,6 +351,9 @@ class CheckWorkflow:
                 trigger=trigger,
             )
         trace.add(WorkflowStep.S9_RESPOND, t0, "persisted" if persisted else "not_persisted")
+        # Shadow risk score: only for a run recorded now (a replayed run was scored when it was recorded).
+        if persisted and response.id == str(check_id) and self._s.risk is not None:
+            self._s.risk.observe(principal.tenant_id, check_id, inp, kb, self._s.policy.policy, result)
         _observe(trigger, response.status, result, alerts, persisted=persisted, seconds=time.perf_counter() - t_start)
         return response.model_copy(update={"workflow": tuple(trace.steps)})
 
