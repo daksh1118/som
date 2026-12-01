@@ -78,10 +78,9 @@ Things we built but **could not fully test on our laptop**:
 
 - [ ] Manual testing with **screen readers** and **high zoom** (for users with disabilities)
 - [ ] Translate the **app screens** into Hindi or other languages (if management decides to)
-- [ ] **Voice dictation** for doctors (optional). The behind-the-scenes part is **built and switched off**. Still needed:
+- [ ] **Voice dictation** for doctors (optional). It is **built, including the "record" button, and switched off**. Still needed:
   - management picks the **speech-recognition program** to run on our own servers
   - doctors test how well it understands Indian prescriptions (medicine names, accents) before it is switched on
-  - a **"record" button** in the app (not built yet)
 
 ---
 

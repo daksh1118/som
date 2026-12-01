@@ -64,10 +64,11 @@ The app opens **inside the hospital's existing records system**. It has six scre
 
 ## Voice dictation (optional, switched off)
 
-- A doctor can **speak** an order instead of typing it. A speech program on **our own servers** turns it into text.
+- A doctor presses **"Record dictation"** and **speaks** the order instead of typing it. A speech program on **our own servers** turns it into text.
 - The doctor always **sees the text** and **confirms** each medicine before anything is checked.
 - If the speech program is off or broken, the app simply says **"type the order instead"**.
-- Recordings are **never saved**.
+- Recordings are **never saved**. Recording stops by itself after 2 minutes.
+- The button only appears when the hospital has switched dictation on.
 
 ---
 

@@ -253,6 +253,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/extract/medication-orders/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dictate Orders
+         * @description Recorded dictation -> transcript + draft orders (optional; needs the self-hosted speech server).
+         *
+         *     Answers 503 when dictation is off or the speech server is down: the doctor types instead.
+         *     Audio is never stored; the transcript is returned for the doctor to read and correct.
+         */
+        post: operations["dictate_orders_v1_extract_medication_orders_audio_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/findings/{finding_id}/actions": {
         parameters: {
             query?: never;
@@ -725,6 +748,16 @@ export interface components {
             verified_at?: string | null;
             /** Verified By */
             verified_by?: string | null;
+        };
+        /**
+         * DictationResult
+         * @description ``POST /v1/extract/medication-orders/audio`` response: the transcript (for the doctor to
+         *     read and correct) and the draft orders extracted from it. Drafts always need confirmation.
+         */
+        DictationResult: {
+            extraction: components["schemas"]["ExtractionResult"];
+            /** Transcript */
+            transcript: string;
         };
         /**
          * DoseLimit
@@ -1603,6 +1636,11 @@ export interface components {
         UIConfig: {
             /** Checks */
             checks: components["schemas"]["CheckInfo"][];
+            /**
+             * Dictation
+             * @default false
+             */
+            dictation: boolean;
             /** Engine Version */
             engine_version: string;
             /** Languages */
@@ -2020,6 +2058,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ExtractionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dictate_orders_v1_extract_medication_orders_audio_post: {
+        parameters: {
+            query?: {
+                language?: ("en" | "hi") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "audio/flac": string;
+                "audio/mp4": string;
+                "audio/mpeg": string;
+                "audio/ogg": string;
+                "audio/wav": string;
+                "audio/wave": string;
+                "audio/webm": string;
+                "audio/x-wav": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DictationResult"];
                 };
             };
             /** @description Validation Error */

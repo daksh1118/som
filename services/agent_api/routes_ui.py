@@ -69,6 +69,8 @@ class UIConfig(_M):
     override_reasons: list[OverrideReason]
     checks: list[CheckInfo]
     languages: list[str]
+    #: True when this site has the self-hosted speech server configured (shows the record button).
+    dictation: bool = False
 
 
 class TimelineRecordView(_M):
@@ -138,6 +140,7 @@ def build_router() -> APIRouter:
             ],
             checks=[CheckInfo(code=c.value, name=n) for c, n in CHECK_NAMES.items()],
             languages=[lang.value for lang in Language],
+            dictation=state.asr is not None,
         )
 
     @router.get("/v1/patients/{patient_id}/medication-timeline", tags=["patients"], response_model=MedicationTimeline)

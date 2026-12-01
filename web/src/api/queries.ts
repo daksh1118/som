@@ -111,6 +111,39 @@ export function useExtract() {
   return useMutation({ mutationFn: (text: string) => call(api.POST("/v1/extract/medication-orders", { body: { text } })) });
 }
 
+export interface DictationInput {
+  audio: Blob;
+  language?: "en" | "hi" | undefined;
+}
+
+/** Blob → bytes via FileReader (available in every browser and in the test DOM). */
+function readBytes(blob: Blob): Promise<Uint8Array<ArrayBuffer>> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(new Uint8Array(r.result as ArrayBuffer));
+    r.onerror = () => reject(r.error ?? new Error("Could not read the recording."));
+    r.readAsArrayBuffer(blob);
+  });
+}
+
+/** Recorded audio → transcript + draft orders. The audio is sent once and never kept by the app. */
+export function useDictate() {
+  const { api } = useApp();
+  return useMutation({
+    mutationFn: async ({ audio, language }: DictationInput) => {
+      const bytes = await readBytes(audio);
+      return call(
+        api.POST("/v1/extract/medication-orders/audio", {
+          params: { query: language ? { language } : {} },
+          body: bytes as unknown as string, // binary body; typed as string by OpenAPI ("format: binary")
+          bodySerializer: (b: unknown) => b as Uint8Array<ArrayBuffer>,
+          headers: { "Content-Type": audio.type.split(";")[0] || "audio/webm" },
+        }),
+      );
+    },
+  });
+}
+
 export function useReleases() {
   const { api } = useApp();
   return useQuery({ queryKey: keys.releases, ...NO_CACHE, queryFn: () => call(api.GET("/v1/kb/releases")) });

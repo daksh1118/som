@@ -68,4 +68,9 @@ exposed failure modes that unit tests could not.
 (principle 2a) and is returned with the drafts so the doctor can correct it. Off by default: 503
 `asr-unavailable`, so typing is always the fallback. Audio and transcripts are never stored or
 logged. Production refuses an unnamed model. The model choice and an accuracy acceptance test on
-Indian prescription speech are open decisions (hazard H-ASR-01). The UI record button is not built yet.
+Indian prescription speech are open decisions (hazard H-ASR-01).
+
+The SMART app shows a record button only when `GET /v1/config/ui` reports `dictation: true` and the
+browser can record (MediaRecorder, secure context). Recording stops by itself after 2 minutes; cancel or
+leaving the screen discards the audio and releases the microphone. The transcript is put into the text
+box for the doctor to correct, and the drafts still need explicit selection before they are added.

@@ -6,8 +6,9 @@
 import { useId, useState } from "react";
 import { Button } from "react-aria-components";
 import type { ExtractionResult, Schemas } from "../../api/client";
-import { useExtract } from "../../api/queries";
+import { useExtract, useUiConfig } from "../../api/queries";
 import { ErrorNotice } from "../../components/common";
+import { DictateButton, dictationSupported } from "./DictateButton";
 
 export function describeOrder(o: Schemas["ExtractedOrder"]): string {
   const parts = [
@@ -26,7 +27,10 @@ export function FreeTextExtract({ onConfirm }: { onConfirm: (drafts: Schemas["Dr
   const [text, setText] = useState("");
   const [result, setResult] = useState<ExtractionResult | null>(null);
   const [chosen, setChosen] = useState<Set<number>>(new Set());
+  const [heard, setHeard] = useState(false);
   const extract = useExtract();
+  const config = useUiConfig();
+  const canDictate = config.data?.dictation === true && dictationSupported();
   const textId = useId();
 
   function run() {
@@ -34,6 +38,7 @@ export function FreeTextExtract({ onConfirm }: { onConfirm: (drafts: Schemas["Dr
       onSuccess: (r) => {
         setResult(r);
         setChosen(new Set());
+        setHeard(false);
       },
     });
   }
@@ -49,6 +54,16 @@ export function FreeTextExtract({ onConfirm }: { onConfirm: (drafts: Schemas["Dr
     <div className="extract">
       <label htmlFor={textId}>Paste or dictate orders</label>
       <textarea id={textId} className="input" rows={3} maxLength={20000} value={text} onChange={(e) => setText(e.target.value)} />
+      {canDictate && (
+        <DictateButton
+          onResult={(r) => {
+            setText(r.transcript);
+            setResult(r.extraction);
+            setChosen(new Set());
+            setHeard(true);
+          }}
+        />
+      )}
       <Button className="btn" isDisabled={!text.trim() || extract.isPending} onPress={run}>
         {extract.isPending ? "Reading…" : "Read orders from text"}
       </Button>
@@ -59,6 +74,12 @@ export function FreeTextExtract({ onConfirm }: { onConfirm: (drafts: Schemas["Dr
             {result.source === "llm" ? "Read by the language model and checked against your text." : "Read by the rule-based fallback reader."}{" "}
             Confirm each order before it is added; nothing is added automatically.
           </p>
+          {heard && (
+            <p className="notice notice-warning">
+              Read from your recording. Check the text box: it shows what the speech program heard. If anything is wrong, correct
+              the text and press "Read orders from text" again.
+            </p>
+          )}
           {result.warnings.length > 0 && (
             <ul className="notice notice-warning">
               {result.warnings.map((w) => (
@@ -97,6 +118,7 @@ export function FreeTextExtract({ onConfirm }: { onConfirm: (drafts: Schemas["Dr
               onConfirm(result.drafts.filter((_, i) => chosen.has(i)));
               setResult(null);
               setText("");
+              setHeard(false);
             }}
           >
             Add {chosen.size || ""} confirmed order{chosen.size === 1 ? "" : "s"}

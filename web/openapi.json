@@ -723,6 +723,25 @@
         "title": "Crosswalk",
         "type": "object"
       },
+      "DictationResult": {
+        "additionalProperties": false,
+        "description": "``POST /v1/extract/medication-orders/audio`` response: the transcript (for the doctor to\nread and correct) and the draft orders extracted from it. Drafts always need confirmation.",
+        "properties": {
+          "extraction": {
+            "$ref": "#/components/schemas/ExtractionResult"
+          },
+          "transcript": {
+            "title": "Transcript",
+            "type": "string"
+          }
+        },
+        "required": [
+          "transcript",
+          "extraction"
+        ],
+        "title": "DictationResult",
+        "type": "object"
+      },
       "DoseLimit": {
         "additionalProperties": false,
         "description": "Maximum single and daily dose for an ingredient by route and age group.",
@@ -3009,6 +3028,11 @@
             "title": "Checks",
             "type": "array"
           },
+          "dictation": {
+            "default": false,
+            "title": "Dictation",
+            "type": "boolean"
+          },
           "engine_version": {
             "title": "Engine Version",
             "type": "string"
@@ -3698,6 +3722,118 @@
           }
         ],
         "summary": "Extract Orders",
+        "tags": [
+          "extract"
+        ]
+      }
+    },
+    "/v1/extract/medication-orders/audio": {
+      "post": {
+        "description": "Recorded dictation -> transcript + draft orders (optional; needs the self-hosted speech server).\n\nAnswers 503 when dictation is off or the speech server is down: the doctor types instead.\nAudio is never stored; the transcript is returned for the doctor to read and correct.",
+        "operationId": "dictate_orders_v1_extract_medication_orders_audio_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "en",
+                    "hi"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Language"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/flac": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/mp4": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/mpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/ogg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wav": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/wave": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/webm": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "audio/x-wav": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DictationResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Dictate Orders",
         "tags": [
           "extract"
         ]

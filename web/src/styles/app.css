@@ -123,6 +123,10 @@ textarea.input { width: 100%; }
 .extract-result { width: 100%; border: 1px dashed var(--border); padding: 0.75rem; border-radius: var(--radius); }
 .extract-item { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: baseline; padding: 0.25rem 0; }
 .extract-item input { width: 1.25rem; height: 1.25rem; }
+.dictate { width: 100%; }
+.dictate p:empty { display: none; }
+.dictate-controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.input-inline { width: auto; }
 .mapping { margin: 0.25rem 0 0.5rem; }
 .mapping-ok { color: var(--ok); }
 .mapping-bad { color: var(--danger); font-weight: 600; }

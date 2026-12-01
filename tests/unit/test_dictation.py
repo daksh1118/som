@@ -143,3 +143,10 @@ def test_production_refuses_unnamed_speech_model() -> None:
     s = Settings(environment=Environment.PRODUCTION, asr=ASRSettings(base_url="http://asr.internal"))
     with pytest.raises(ConfigurationError, match=r"asr\.model"):
         s.assert_safe_for_environment()
+
+
+def test_ui_config_shows_the_record_button_only_when_enabled(env: tuple[TestClient, object]) -> None:
+    client, state = env
+    assert client.get("/v1/config/ui").json()["dictation"] is False
+    state.asr = ScriptedASR()  # type: ignore[attr-defined]
+    assert client.get("/v1/config/ui").json()["dictation"] is True
