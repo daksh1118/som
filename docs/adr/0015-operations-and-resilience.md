@@ -48,6 +48,12 @@ exposed failure modes that unit tests could not.
    attributes and drop identifier-like lines as defence in depth. Dashboards and alert rules
    are code, shipped by the chart.
 
+9. **FHIR batch fetch (optional).** With `fhir.batch`, S3 sends one `batch` Bundle (patient +
+   first search pages). Each entry keeps its own status, so per-source availability is unchanged;
+   a transport failure of the batch is a whole-history outage, as before. Servers that reject
+   batches (400/404/405/501) are detected once per process, which then uses single requests.
+   Off by default; enabled per hospital after checking its FHIR server.
+
 ## Consequences
 
 * The 200 req/s-per-pod target needs a staging run on reference hardware (load-test report).

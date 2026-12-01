@@ -20,7 +20,8 @@ Dashboards: Grafana "SOM Polypharmacy — service overview". Alerts: `files/prom
 
 ### latency
 p95 > 300 ms or p99 > 600 ms. Check "Workflow step p95": S3 (FHIR) slow → hospital FHIR server;
-S9 slow → database (pool saturation: `som_degradations_total{dependency="db",mode="pool_saturated"}`,
+S3 slow with many FHIR requests → consider `SOM_FHIR__BATCH=true` (verify the server accepts
+batches first); S9 slow → database (pool saturation: `som_degradations_total{dependency="db",mode="pool_saturated"}`,
 audit lock waits: raise `SOM_DATABASE__AUDIT_CHAIN_SHARDS`); S6 slow → CPU (HPA at max? raise
 `maxReplicas` or node count).
 

@@ -32,6 +32,10 @@ config:
   SOM_FHIR__BASE_URL: "TODO(decision): https://fhir.<hospital>.in/fhir"
   SOM_FHIR__REQUEST_TIMEOUT_S: "1.0"
   SOM_FHIR__CONTEXT_BUDGET_S: "1.5"
+  # One FHIR batch round trip instead of ~7 (falls back automatically on 400/404/405/501).
+  # Enable per hospital after checking that its FHIR server accepts batch GETs for this client:
+  # a server answering 403 to batches would make every check "history unavailable".
+  SOM_FHIR__BATCH: "false"
   SOM_TERMINOLOGY__BASE_URL: ""          # Snowstorm FHIR base; empty = exact SNOMED matching only
   SOM_LLM__BASE_URL: ""                  # self-hosted vLLM in-cluster; empty = template/rule-based fallbacks
   SOM_AUTH__ISSUER: "TODO(decision): https://auth.<domain>/realms/som"

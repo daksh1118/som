@@ -1,0 +1,110 @@
+# What we built
+
+**In one sentence:** a safety checker that warns doctors when a patient's medicines could clash or cause harm, so a doctor can look again before prescribing.
+
+The software is **built and tested on our computers**. It is **not yet used on real patients.**
+What still has to happen before that is in the other file: `what-is-left.md`.
+
+---
+
+## The idea in 30 seconds
+
+- A patient often takes many medicines at once. Some combinations are risky.
+- When a doctor writes a new prescription, our system checks it against everything the patient already takes.
+- If it spots a possible problem, it shows a **warning** with the reason and the source.
+- **The doctor always decides.** The system never changes or blocks a prescription.
+
+---
+
+## What the system checks (14 checks)
+
+For every new prescription, it looks for:
+
+1. The **same medicine twice** (for example, under two brand names)
+2. Medicines that **react badly together**
+3. Medicines the patient is **allergic** to
+4. Medicines that are risky with the patient's **illnesses**
+5. Doses that are wrong for weak **kidneys**
+6. Doses that are wrong for a weak **liver**
+7. **Doses that are too high**
+8. Medicines that are risky for **older people**
+9. Too many medicines that cause **drowsiness and confusion**
+10. Medicines that can upset the **heart rhythm**
+11. Medicines that clash with recent **blood test results**
+12. Medicines that are risky in **pregnancy or breastfeeding**
+13. **Antibiotic** use that should be reviewed
+14. **Too many medicines overall**
+
+---
+
+## The safety rules we built in
+
+- **It never says "all clear" unless it is sure.** If a check could not run (for example, a lab result was missing), it says so clearly. It never stays quiet.
+- **It never stops a doctor from prescribing**, even when the system itself is down.
+- **Every warning shows its source**, so a doctor can see *why*.
+- **AI only helps with wording.** The checks themselves follow fixed rules. AI only explains warnings in plain words (English, Hindi or Hinglish), and every explanation is double-checked against the facts before it is shown.
+- **Patient data stays private.** It stays in India, is locked (encrypted), and never goes to outside AI companies.
+
+---
+
+## What doctors see (the app)
+
+The app opens **inside the hospital's existing records system**. It has six screens:
+
+| Screen | What it's for |
+|---|---|
+| Prescribing panel | Write orders and see warnings as you type |
+| Warning details | Why it warned, the source, and a plain-language explanation |
+| Override box | If the doctor disagrees, they pick a reason (it is recorded) |
+| Medicine timeline | What the patient has taken over time |
+| Rule updates | Pharmacists approve new medicine data (two people must agree) |
+| Override report | How often each warning is ignored, by department |
+
+---
+
+## How we tested it
+
+- **About 900 automatic tests** check the system works correctly. They all pass.
+- **Over 330 example patient cases** check that each of the 14 checks gives the right answer.
+- **"Break it on purpose" tests:** we switched off each connected system (patient records, AI, and others) while it was running. The system kept working safely and showed clear messages.
+- **Real browser tests:** a computer program clicks through the app like a doctor would, including checks for people with disabilities (colour contrast, small screens).
+- **Speed tests:** set up, but not yet proven on real hospital-grade computers (see the other file).
+
+---
+
+## Problems we found and fixed along the way
+
+- When parts of the system were down, checks became **very slow** (sometimes over 10 seconds). Now they stay fast and show a message.
+- A **background job** would have stopped working in the real setup. Fixed.
+- The **record-keeping log** could only handle about 50 checks a second per hospital. Now it can handle many more.
+- An early version of our research export would have **leaked a patient record number**. Our tests caught it and it is fixed.
+
+---
+
+## Privacy and record-keeping
+
+- **Tamper-proof log:** every check, every time someone views a result, and every override is recorded in a log that cannot be secretly changed.
+- **Old data clean-up:** a job that deletes data once it is past its keep-by date. It is **switched off** until our legal team says how long to keep data.
+- **Patient requests:** we can export everything we hold about one patient, or delete it, when the hospital asks.
+- **Research export:** we can produce a version of the data with names, record numbers and dates removed, so doctors can study how accurate the warnings are.
+
+---
+
+## Paperwork for regulators
+
+We wrote the documents that health regulators and auditors expect. These include:
+
+- what the product is for (and what it is not for)
+- a list of what could go wrong and how we prevent it
+- the security review
+- privacy notes for India's data protection law (DPDP Act 2023)
+- a first look at how India's medical device regulator (CDSCO) might classify the product
+
+These are **drafts**. Experts still need to review them (see the other file).
+
+---
+
+## Where to find things
+
+- Full technical reports: `docs/phase-reports/` (one per stage, 1 to 8)
+- What's left to do: `docs/summary/what-is-left.md`

@@ -26,7 +26,14 @@ from services.common.config import FHIRSettings
 from services.common.errors import DependencyUnavailableError
 from services.common.logs import get_logger
 from services.context.cache import Cache, context_key
-from services.context.fhir_client import FHIRClient, FHIRNotFoundError, SearchResult
+from services.context.fhir_client import (
+    BatchEntry,
+    BatchUnsupportedError,
+    FHIRClient,
+    FHIRNotFoundError,
+    FHIRUnavailableError,
+    SearchResult,
+)
 
 log = get_logger(__name__)
 
@@ -109,6 +116,8 @@ class ContextService:
         self._ttl = ttl_s
         self._hash_key = hash_key
         self._loinc = lab_loinc
+        self._batch_supported = True
+        self._batch_warned = False
 
     def _codes(self) -> tuple[str, ...]:
         return self._loinc() if callable(self._loinc) else self._loinc
@@ -137,18 +146,65 @@ class ContextService:
             },
         }
 
+    async def _fetch_batch(
+        self, rid: str, queries: dict[str, dict[str, str]]
+    ) -> tuple[Resource, list[SearchResult | BaseException]] | None:
+        """Patient + first search pages in one ``batch`` round trip; None if the server rejects batches.
+
+        Each entry keeps its own outcome, so a failed search marks only that source unavailable.
+        """
+        urls = [f"Patient/{rid}"] + [
+            self._fhir.search_url(t, self._fhir.search_query(q)) for t, q in queries.items()
+        ]
+        try:
+            answers = await self._fhir.batch(urls)
+        except BatchUnsupportedError:
+            if not self._batch_warned:
+                log.warning("fhir.batch_unsupported")  # once per process; single requests from now on
+                self._batch_warned = True
+            self._batch_supported = False
+            return None
+        head, rest = answers[0], answers[1:]
+        if head.status == 404:
+            raise FHIRNotFoundError("Patient")
+        if not 200 <= head.status < 300 or head.resource is None:
+            raise FHIRUnavailableError(f"Patient read failed in batch ({head.status}).")
+
+        async def page(rtype: str, entry: BatchEntry) -> SearchResult:
+            if not 200 <= entry.status < 300 or entry.resource is None:
+                raise FHIRUnavailableError(f"{rtype} search failed in batch ({entry.status}).")
+            return await self._fhir.collect(rtype, entry.resource)
+
+        results = await asyncio.gather(
+            *(page(t, e) for t, e in zip(queries, rest, strict=True)), return_exceptions=True
+        )
+        return head.resource, list(results)
+
     async def _fetch(self, patient_ref: str, as_of: dt.datetime) -> FetchedContext:
         rtype, _, rid = patient_ref.partition("/")
         if rtype != "Patient" or not rid:
             raise ValueError("patient_ref must be 'Patient/<id>'")
-        try:
-            patient = await self._fhir.read("Patient", rid)
-        except FHIRNotFoundError:
-            raise
-        except DependencyUnavailableError:
-            return FetchedContext.unavailable_all("Patient record could not be fetched.")
         queries = self._queries(patient_ref, as_of)
-        results = await asyncio.gather(*(self._fhir.search(t, q) for t, q in queries.items()), return_exceptions=True)
+        batched = None
+        if self._settings.batch and self._batch_supported:
+            try:
+                batched = await self._fetch_batch(rid, queries)
+            except FHIRNotFoundError:
+                raise
+            except DependencyUnavailableError:
+                return FetchedContext.unavailable_all("Patient record could not be fetched.")
+        if batched is not None:
+            patient, results = batched
+        else:
+            try:
+                patient = await self._fhir.read("Patient", rid)
+            except FHIRNotFoundError:
+                raise
+            except DependencyUnavailableError:
+                return FetchedContext.unavailable_all("Patient record could not be fetched.")
+            results = list(
+                await asyncio.gather(*(self._fhir.search(t, q) for t, q in queries.items()), return_exceptions=True)
+            )
         resources: dict[str, list[Resource]] = {}
         included: dict[str, Resource] = {}
         unavailable: set[str] = set()

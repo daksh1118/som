@@ -56,6 +56,9 @@ regressions; it does not prove the per-pod target.
 ## Sizing assumption to verify in staging
 
 ≈ 15–25 ms CPU per check → 200 req/s needs 3–5 cores per pod: `workers: 4`, CPU request 3 and
-limit 4 (`values.yaml`), `c7i.2xlarge` nodes (Terraform). Reducing FHIR round trips (a FHIR
-`batch` request instead of ~8 searches) is the largest available optimisation if staging misses
-the target.
+limit 4 (`values.yaml`), `c7i.2xlarge` nodes (Terraform).
+
+**FHIR batch fetch (implemented, off by default: `SOM_FHIR__BATCH`).** The patient read and the
+six first search pages go in one FHIR `batch` request; later pages follow as GETs. In-process A/B
+(same machine, interleaved, no network latency): S3 median 19.7 → 13.1 ms, whole check 45.0 →
+39.7 ms. Over a network it also replaces 7 round trips with 1. Staging should measure both modes.

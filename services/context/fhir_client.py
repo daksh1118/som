@@ -11,9 +11,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential
@@ -51,6 +52,14 @@ class SearchResult:
     resources: tuple[Resource, ...]
     included: Mapping[str, Resource] = field(default_factory=dict)
     truncated: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class BatchEntry:
+    """One answer in a batch response: HTTP status and the resource (``None`` if absent)."""
+
+    status: int
+    resource: Resource | None
 
 
 def _retryable(exc: BaseException) -> bool:
@@ -115,19 +124,22 @@ class FHIRClient:
         """
         return await self._get(f"{resource_type}/{resource_id}")
 
+    def search_query(self, params: Mapping[str, str]) -> dict[str, str]:
+        """Search parameters as sent (adds the page size)."""
+        return {**params, "_count": str(self._settings.page_size)}
+
     async def search(self, resource_type: str, params: Mapping[str, str]) -> SearchResult:
         """Search with paging. ``search``-mode entries are results, ``include``-mode entries are returned separately."""
-        query = {**params, "_count": str(self._settings.page_size)}
+        bundle = await self._get(resource_type, self.search_query(params))
+        return await self.collect(resource_type, bundle)
+
+    async def collect(self, resource_type: str, first_page: Resource) -> SearchResult:
+        """Results from a first search page, following ``next`` links (up to ``max_pages`` pages)."""
         resources: list[Resource] = []
         included: dict[str, Resource] = {}
-        url: str | None = resource_type
-        page_params: Mapping[str, str] | None = query
+        bundle: Resource | None = first_page
         pages = 0
-        while url is not None:
-            if pages >= self._settings.max_pages:
-                log.warning("fhir.search_truncated", resource=resource_type, pages=pages)
-                return SearchResult(tuple(resources), included, truncated=True)
-            bundle = await self._get(url, page_params)
+        while bundle is not None:
             pages += 1
             if bundle.get("resourceType") != "Bundle":
                 raise FHIRUnavailableError("FHIR search did not return a Bundle.")
@@ -140,8 +152,54 @@ class FHIRClient:
                 else:
                     resources.append(res)
             url = next((ln.get("url") for ln in bundle.get("link", []) or [] if ln.get("relation") == "next"), None)
-            page_params = None  # the next link carries its own query
+            if url is None:
+                break
+            if pages >= self._settings.max_pages:
+                log.warning("fhir.search_truncated", resource=resource_type, pages=pages)
+                return SearchResult(tuple(resources), included, truncated=True)
+            bundle = await self._get(url)  # the next link carries its own query
         return SearchResult(tuple(resources), included)
+
+    async def batch(self, requests: Sequence[str]) -> list[BatchEntry]:
+        """One FHIR ``batch`` of GET requests (relative URLs, already encoded), answers in request order.
+
+        Raises:
+            BatchUnsupportedError: the server rejected batch requests (400/404/405/501): use single requests.
+            FHIRUnavailableError: transport failure, 5xx, or a malformed batch response.
+        """
+        bundle = {
+            "resourceType": "Bundle",
+            "type": "batch",
+            "entry": [{"request": {"method": "GET", "url": url}} for url in requests],
+        }
+        try:
+            resp = await self._http.post("", json=bundle, headers={"Content-Type": FHIR_JSON})
+        except httpx.HTTPError as exc:
+            log.warning("fhir.transport_error", error_type=type(exc).__name__)
+            raise FHIRUnavailableError("FHIR server unreachable or timed out.") from exc
+        if resp.status_code in {400, 404, 405, 501}:
+            raise BatchUnsupportedError(f"FHIR server rejected a batch request ({resp.status_code}).")
+        if resp.status_code >= 300:
+            raise FHIRUnavailableError(f"FHIR batch failed ({resp.status_code}).")
+        try:
+            body: Resource = resp.json()
+        except ValueError as exc:
+            raise FHIRUnavailableError("FHIR server returned invalid JSON.") from exc
+        entries = body.get("entry") or []
+        if body.get("type") != "batch-response" or len(entries) != len(requests):
+            raise FHIRUnavailableError("FHIR batch response does not match the request.")
+        out: list[BatchEntry] = []
+        for e in entries:
+            status_text = str((e.get("response") or {}).get("status", "0")).split(" ", 1)[0]
+            status = int(status_text) if status_text.isdigit() else 0
+            res = e.get("resource")
+            out.append(BatchEntry(status, res if isinstance(res, dict) else None))
+        return out
+
+    @staticmethod
+    def search_url(resource_type: str, query: Mapping[str, str]) -> str:
+        """Relative search URL for a batch entry."""
+        return f"{resource_type}?{urlencode(query)}"
 
     async def capability(self) -> bool:
         """True if ``/metadata`` answers (readiness probe)."""
@@ -172,3 +230,9 @@ class FHIRNotFoundError(FHIRUnavailableError):
 
     def __init__(self, resource_type: str) -> None:
         super().__init__(f"{resource_type} not found on the FHIR server.")
+
+
+class BatchUnsupportedError(FHIRUnavailableError):
+    """The FHIR server does not accept ``batch`` Bundles (callers fall back to single requests)."""
+
+    slug = "fhir-batch-unsupported"

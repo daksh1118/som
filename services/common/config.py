@@ -127,6 +127,9 @@ class FHIRSettings(BaseModel):
     page_size: int = Field(default=100, ge=1, le=1000)
     #: How far back MedicationRequest/Dispense/Statement and labs are fetched (days).
     history_lookback_days: int = Field(default=365, ge=1)
+    #: Fetch the patient and all first search pages in one FHIR ``batch`` request (1 round trip
+    #: instead of ~8). Falls back to individual requests if the server rejects batches.
+    batch: bool = False
 
 
 class RedisSettings(BaseModel):

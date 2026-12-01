@@ -110,6 +110,9 @@ class FakeFHIR:
         self.fail: dict[str, Callable[[], httpx.Response]] = {}
         self.calls: list[str] = []
         self.posted: list[dict[str, Any]] = []
+        self.batches = 0
+        #: Set to e.g. 405 to simulate a server that does not support batch.
+        self.batch_status: int | None = None
 
     def fail_with(self, resource_type: str, status: int = 500) -> None:
         """Make every request for ``resource_type`` return ``status``."""
@@ -121,6 +124,21 @@ class FakeFHIR:
             raise httpx.ReadTimeout("timeout")
         self.fail[resource_type] = boom
 
+    def _batch(self, request: httpx.Request, body: dict[str, Any]) -> httpx.Response:
+        """FHIR ``batch``: each GET answered independently (a per-type failure fails only its entry)."""
+        self.batches += 1
+        if self.batch_status is not None:
+            return httpx.Response(self.batch_status, json={"resourceType": "OperationOutcome"})
+        base = str(request.url).rstrip("/")
+        entries = []
+        for e in body.get("entry", []):
+            sub = self.handle(httpx.Request("GET", f"{base}/{e['request']['url']}"))
+            entry: dict[str, Any] = {"response": {"status": f"{sub.status_code} {sub.reason_phrase}"}}
+            if sub.status_code < 300:
+                entry["resource"] = sub.json()
+            entries.append(entry)
+        return httpx.Response(200, json={"resourceType": "Bundle", "type": "batch-response", "entry": entries})
+
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(self.handle)
 
@@ -128,7 +146,10 @@ class FakeFHIR:
         path = request.url.path.split("/fhir/", 1)[-1].strip("/")
         self.calls.append(path)
         if request.method == "POST":
-            self.posted.append(json.loads(request.content))
+            body = json.loads(request.content)
+            if body.get("type") == "batch":
+                return self._batch(request, body)
+            self.posted.append(body)
             return httpx.Response(200, json={"resourceType": "Bundle", "type": "transaction-response"})
         rtype, _, rid = path.partition("/")
         if rtype in self.fail:
