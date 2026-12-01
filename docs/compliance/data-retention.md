@@ -21,12 +21,18 @@ limitation. The purge job exists (`services/ops/retention.py`, Helm CronJob `ret
 
 ## Erasure and append-only audit
 
-Patient-level erasure (on the hospital's instruction) conflicts with append-only, hash-chained
-audit. Proposal: **crypto-shredding**. Patient-identifying fields in check runs are encrypted with
-a per-patient data key (envelope-encrypted by KMS). Erasure destroys the key; the chain entries,
-which hold no clinical free text, stay verifiable. Status: design only; needs an ADR and a
-migration. Until then, erasure means deleting check runs and findings and keeping the audit
-chain entries, which reference only identifiers and outcomes.
+Patient-level erasure (on the hospital's instruction) is implemented as deletion of the patient's
+check runs, findings, clinician actions, outbox and idempotency rows through the purge path
+(`--erase-patient`, dry run first, recorded as `retention.erased`). The hash-chained audit trail
+can't be edited, so it never stores the patient reference in clear. Audit events carry
+`pid:` + HMAC-SHA256(patient reference) under the patient-id key held in the secret store.
+After erasure the chain keeps only that keyed pseudonym, with identifiers of runs and outcomes.
+
+TODO(legal-review): whether a keyed pseudonym in an immutable audit trail is acceptable after an
+erasure request. If not, the fallback is **crypto-shredding**: per-patient data keys
+(KMS-wrapped) for the pseudonyms, destroyed on erasure. Design only; it would need an ADR and a
+migration. Audit entries written before the pseudonymisation change (none in production) contain
+raw references.
 
 ## How the purge job works
 

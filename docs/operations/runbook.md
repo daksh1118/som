@@ -77,6 +77,17 @@ CronJob `…-retention`, off by default. Before enabling `retention.execute`: ru
 `retention.purged` event to the audit chain. A failed run is safe to repeat (batches commit
 independently, oldest first). A legal hold means `retention.enabled: false` until it ends.
 
+## Patient access and erasure requests
+
+Only on a written instruction from the hospital (Data Fiduciary), with its ticket reference.
+
+* Access: `python -m services.ops.retention --tenants <t> --export-patient Patient/<id> --out <file>`
+  (identifiable data: transfer it to the hospital over its secure channel, then delete the file).
+* Erasure: the same with `--erase-patient Patient/<id>`: first without `--execute` (counts), then
+  with it. Both are recorded in the audit chain under the patient's pseudonym.
+* To find a patient's audit entries in an investigation, compute `audit.patient_pseudonym(ref)` with
+  the production key and search `event_json->>'patient'`.
+
 ## Security incidents and personal-data breaches
 
 1. Contain (scale down or isolate with a NetworkPolicy), preserve evidence (audit chains, logs).

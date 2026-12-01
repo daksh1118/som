@@ -17,7 +17,7 @@ from services.agent_api import audit, persistence
 from services.agent_api.app import get_principal
 from services.agent_api.db_models import AuditChainRow, CheckRunRow, ClinicianActionRow, FindingRow
 from services.common.config import RetentionSettings
-from services.ops.retention import purge
+from services.ops.retention import erase_patient, export_patient, purge
 from tests.fhir_fake import AS_OF, FakeFHIR
 from tests.integration.conftest import DB_URL
 from tests.unit.test_api import DOCTOR, body, build, draft
@@ -127,4 +127,32 @@ async def test_guards(seeded: int, owner_engine: AsyncEngine, purge_engine: Asyn
             await conn.execute(text("DELETE FROM app.audit_chain"))
     async with async_sessionmaker(owner_engine)() as s, s.begin():
         await persistence.set_tenant(s, TENANT)
+        assert (await audit.verify_chain(s, TENANT)).valid
+
+
+async def test_patient_export_and_erasure(seeded: int, owner_engine: AsyncEngine, purge_engine: AsyncEngine) -> None:
+    factory = async_sessionmaker(purge_engine, expire_on_commit=False)
+    ref = "Patient/p1"
+
+    exported = await export_patient(factory, TENANT, ref)
+    assert len(exported["check_runs"]) == seeded
+    assert any(r["actions"] for r in exported["check_runs"])  # the accept is included
+
+    dry = await erase_patient(factory, TENANT, ref, execute=False)
+    assert dry.check_runs == seeded and await _count(owner_engine, CheckRunRow) == seeded
+    assert (await erase_patient(factory, TENANT, "Patient/someone-else", execute=True)).check_runs == 0
+
+    done = await erase_patient(factory, TENANT, ref, execute=True, batch=1)
+    assert done.check_runs == dry.check_runs == seeded and done.actions == dry.actions >= 1
+    for model in (CheckRunRow, FindingRow, ClinicianActionRow):
+        assert await _count(owner_engine, model) == 0
+    assert (await export_patient(factory, TENANT, ref))["check_runs"] == []
+
+    async with async_sessionmaker(owner_engine)() as s, s.begin():
+        events = (await s.scalars(select(AuditChainRow.event_json).where(AuditChainRow.tenant_id == TENANT))).all()
+        assert events and "Patient/" not in str(events)  # no raw patient reference anywhere in the chain
+        erased = [e for e in events if e["type"] == "retention.erased"]
+        assert sum(e["check_runs"] for e in erased) == seeded
+        assert {e["patient"] for e in erased} == {audit.patient_pseudonym(ref)}
+        assert any(e["type"] == "patient.exported" for e in events)
         assert (await audit.verify_chain(s, TENANT)).valid

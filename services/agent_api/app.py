@@ -69,6 +69,7 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
     """Construct production dependencies. Returns (state, closables)."""
     settings.assert_safe_for_environment()
     audit.configure_shards(settings.database.audit_chain_shards)
+    audit.configure_pseudonym_key(settings.telemetry.patient_id_hash_key.get_secret_value())
     policy = load_policy()
     registry = KBRegistry(allow_synthetic=settings.kb.allow_synthetic)
     engine = create_engine(settings.database)

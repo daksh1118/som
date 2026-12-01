@@ -9,6 +9,10 @@
   (Phase 8 load test: a single per-tenant chain capped a hospital's check throughput).
 * Moving an entry to another shard, deleting or editing it breaks the linkage of its shard,
   so tamper evidence is unchanged. :func:`verify_chain` verifies every shard.
+* Patient references never enter the chain in clear: ``patient_ref`` in an event is replaced by
+  ``patient`` = ``pid:`` + HMAC(patient_ref) under the patient-id key (secret store). Investigators
+  with the key find a patient's entries (:func:`patient_pseudonym`); after the patient's check runs
+  are erased (``services/ops/retention.py``), the immutable chain holds no direct identifier.
 * The genesis ``prev_hash`` is 64 zeros.
 * Rows can't be updated or deleted (trigger). Any edit made by bypassing the trigger
   breaks every later hash, and :func:`verify_chain` reports where.
@@ -28,10 +32,22 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.agent_api.db_models import AuditChainRow
-from services.common.hashing import canonical_json, sha256_hex
+from services.common.hashing import canonical_json, pseudonymise, sha256_hex
 
 GENESIS = "0" * 64
 _shards = 1
+_pseudonym_key = "dev-only-not-secret-change-me"  # replaced at start-up (build_state); production refuses the default
+
+
+def configure_pseudonym_key(key: str) -> None:
+    """Set the key used to pseudonymise patient references in audit events (process-wide)."""
+    global _pseudonym_key  # noqa: PLW0603 (process configuration)
+    _pseudonym_key = key
+
+
+def patient_pseudonym(patient_ref: str) -> str:
+    """The value stored in audit events for ``patient_ref`` (for investigations)."""
+    return "pid:" + pseudonymise(patient_ref, _pseudonym_key)
 
 
 def configure_shards(n: int) -> None:
@@ -66,6 +82,10 @@ async def append(
 
     Call it last in the transaction: the (tenant, shard) lock is held until commit.
     """
+    if "patient_ref" in event:
+        event = {k: v for k, v in event.items() if k != "patient_ref"} | {
+            "patient": patient_pseudonym(str(event["patient_ref"]))
+        }
     shard = shard_of(shard_key or uuid.uuid4().hex, _shards)
     await session.execute(
         text("SELECT pg_advisory_xact_lock(hashtext('audit_chain:' || :t || ':' || :s))"),
