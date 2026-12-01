@@ -36,7 +36,7 @@ from services.asr.client import AUDIO_TYPES, ASRUnavailableError, AudioTooLargeE
 from services.common import metrics
 from services.common.auth import CLINICAL_ROLES, Principal, Role, TokenVerifier, can_access_patient, require_any_role
 from services.common.breaker import CircuitBreaker
-from services.common.config import Settings, get_settings
+from services.common.config import Environment, Settings, get_settings
 from services.common.db import create_engine, session_factory
 from services.common.errors import (
     AuthorizationError,
@@ -87,7 +87,7 @@ async def build_state(settings: Settings) -> tuple[AppState, list[Any]]:
     sessions = session_factory(engine)
     redis = redis_client(settings.redis)
     cache = RedisCache(redis, CircuitBreaker("redis", reset_after_s=settings.redis.breaker_reset_s))
-    fhir = FHIRClient(settings.fhir)
+    fhir = FHIRClient(settings.fhir, require_https=settings.environment is Environment.PRODUCTION)
     context = ContextService(
         fhir,
         cache,

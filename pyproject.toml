@@ -53,6 +53,7 @@ som-kb = "knowledge_base.cli:main"
 som-study = "services.validation.cli:main"
 som-retention = "services.ops.retention:main"
 som-risk = "services.risk_model.cli:main"
+som-smart = "services.context.smart_auth:main"
 
 [build-system]
 requires = ["hatchling>=1.25"]

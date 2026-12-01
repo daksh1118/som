@@ -14,8 +14,9 @@ from decimal import Decimal
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
+from typing import Final
 
-from pydantic import BaseModel, ConfigDict, Field, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -112,14 +113,67 @@ class KBSettings(BaseModel):
     allow_synthetic: bool = True
 
 
+#: SMART v2 system scopes for what the service reads (patient context, care team) and writes (outbox).
+DEFAULT_SMART_SCOPE: Final = " ".join((
+    *(f"system/{t}.rs" for t in ("Patient", "MedicationRequest", "MedicationDispense", "MedicationStatement",
+                                  "Observation", "Condition", "AllergyIntolerance", "CareTeam")),
+    *(f"system/{t}.c" for t in ("DetectedIssue", "Provenance", "AuditEvent")),
+))
+
+
+class SMARTBackendSettings(BaseModel):
+    """SMART Backend Services sign-in for the FHIR server (``services/context/smart_auth.py``).
+
+    Off while ``client_id`` is unset. The service signs a short JWT with its private key, exchanges it
+    at the hospital's token endpoint for a short-lived access token, and renews it before it expires.
+    The hospital registers the matching public key (``som-smart jwks``).
+    """
+
+    model_config = ConfigDict(frozen=True)
+
+    client_id: str | None = None
+    #: Unset: discovered from ``[fhir base]/.well-known/smart-configuration``.
+    token_url: str | None = None
+    #: "private_key_jwt" is the SMART standard. "client_secret" (HTTP Basic) is for development
+    #: identity servers only and is refused in production.
+    auth_method: str = Field(default="private_key_jwt", pattern="^(private_key_jwt|client_secret)$")
+    #: PEM private key: a mounted secret file, or the PEM itself (exactly one).
+    private_key_file: Path | None = None
+    private_key: SecretStr | None = None
+    #: ``kid`` of the registered public key.
+    key_id: str | None = None
+    algorithm: str = Field(default="RS384", pattern="^(RS384|ES384)$")
+    client_secret: SecretStr | None = None
+    #: TODO(decision): confirm with each hospital's FHIR server (SMART v1 servers use ``system/*.read``).
+    scope: str = DEFAULT_SMART_SCOPE
+    #: Renew the access token this long before it expires.
+    refresh_margin_s: float = Field(default=60.0, ge=0)
+    timeout_s: float = Field(default=2.0, gt=0)
+
+    @model_validator(mode="after")
+    def _complete(self) -> SMARTBackendSettings:
+        if self.client_id is None:
+            return self
+        if self.auth_method == "private_key_jwt":
+            if (self.private_key_file is None) == (self.private_key is None):
+                raise ValueError("fhir.smart needs exactly one of private_key_file or private_key")
+            if not self.key_id:
+                raise ValueError("fhir.smart.key_id is required (the kid of the registered public key)")
+        elif self.client_secret is None:
+            raise ValueError("fhir.smart.client_secret is required for auth_method client_secret")
+        return self
+
+
 class FHIRSettings(BaseModel):
     """FHIR R4 server (HAPI) access for patient context (S3)."""
 
     model_config = ConfigDict(frozen=True)
 
     base_url: str = "http://localhost:8090/fhir"
-    #: Bearer token for SMART backend services. TODO(phase-4): client-credentials flow via Keycloak.
+    #: Fixed bearer token (development, or a server that issues long-lived tokens). Prefer ``smart``.
     bearer_token: SecretStr | None = None
+    #: SMART Backend Services sign-in (client credentials). Can't be combined with ``bearer_token``.
+    smart: SMARTBackendSettings = SMARTBackendSettings()
     request_timeout_s: float = Field(default=1.0, gt=0)
     #: Whole-of-S3 budget; past it the check degrades to "patient history unavailable".
     context_budget_s: float = Field(default=1.5, gt=0)
@@ -130,6 +184,12 @@ class FHIRSettings(BaseModel):
     #: Fetch the patient and all first search pages in one FHIR ``batch`` request (1 round trip
     #: instead of ~8). Falls back to individual requests if the server rejects batches.
     batch: bool = False
+
+    @model_validator(mode="after")
+    def _one_credential(self) -> FHIRSettings:
+        if self.bearer_token is not None and self.smart.client_id is not None:
+            raise ValueError("set either fhir.bearer_token or fhir.smart, not both")
+        return self
 
 
 class RedisSettings(BaseModel):
@@ -344,6 +404,11 @@ class Settings(BaseSettings):
             problems.append("risk_model.allow_synthetic must be false in production")
         if self.asr.base_url and self.asr.model.startswith("TODO"):
             problems.append("asr.model must name the approved speech model when dictation is enabled")
+        smart = self.fhir.smart
+        if smart.client_id is not None and smart.auth_method != "private_key_jwt":
+            problems.append("fhir.smart.auth_method must be private_key_jwt in production")
+        if smart.token_url is not None and not smart.token_url.startswith("https://"):
+            problems.append("fhir.smart.token_url must use https in production")
         if problems:
             raise ConfigurationError("; ".join(problems))
 

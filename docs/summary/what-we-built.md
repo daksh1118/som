@@ -62,6 +62,18 @@ The app opens **inside the hospital's existing records system**. It has six scre
 
 ---
 
+## How our system logs in to the hospital's records
+
+- Some work happens **with no doctor present**: re-checking a patient when a new lab result arrives, and saving warnings into the patient's record.
+- For that, our system **logs in as itself**, using the standard way hospital record systems expect ("SMART Backend Services").
+- It works like a **digital signature**:
+  - our system keeps a **secret key** that never leaves our servers;
+  - the hospital keeps the **matching public key**, which is only good for checking the signature;
+  - each login proves who we are, and in return we get a **pass that lasts a few minutes**.
+- Passes are **renewed automatically** before they run out. If the hospital cancels one early, we get a new one and try once more.
+- If the login fails, a check still runs. It says **"patient history unavailable"** instead of silently missing warnings.
+- Setup guide: `docs/operations/fhir-sign-in.md`
+
 ## Voice dictation (optional, switched off)
 
 - A doctor presses **"Record dictation"** and **speaks** the order instead of typing it. A speech program on **our own servers** turns it into text.

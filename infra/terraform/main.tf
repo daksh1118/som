@@ -285,7 +285,7 @@ resource "aws_ecr_repository" "repo" {
 resource "aws_secretsmanager_secret" "app" {
   for_each = toset([
     "database-url", "database-kb-admin-url", "database-owner-url", "database-retention-url", "redis-url",
-    "patient-id-hash-key", "fhir-bearer-token", "cds-clients",
+    "patient-id-hash-key", "fhir-smart-private-key", "cds-clients",
   ])
   name                    = "som/${var.environment}/${each.key}"
   kms_key_id              = aws_kms_key.data.arn

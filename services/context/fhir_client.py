@@ -7,6 +7,8 @@
 * Paging follows ``Bundle.link[next]`` up to ``max_pages``. Hitting the cap is reported
   as ``truncated`` so callers can surface incomplete history.
 * Logs carry resource types and status codes only, never query values or bodies.
+* Sign-in: SMART Backend Services (``fhir.smart``, see ``smart_auth``) or a fixed bearer token.
+  A failed sign-in is a ``FHIRUnavailableError`` like any other outage.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait
 from services.common.config import FHIRSettings
 from services.common.errors import DependencyUnavailableError
 from services.common.logs import get_logger
+from services.context.smart_auth import SMARTAuthError, SMARTBackendAuth
 
 log = get_logger(__name__)
 
@@ -62,6 +65,14 @@ class BatchEntry:
     resource: Resource | None
 
 
+def _unavailable(exc: httpx.HTTPError) -> FHIRUnavailableError:
+    if isinstance(exc, SMARTAuthError):
+        log.warning("fhir.sign_in_failed")
+        return FHIRUnavailableError("Could not sign in to the FHIR server.")
+    log.warning("fhir.transport_error", error_type=type(exc).__name__)
+    return FHIRUnavailableError("FHIR server unreachable or timed out.")
+
+
 def _retryable(exc: BaseException) -> bool:
     return isinstance(exc, (httpx.TransportError, _RetryableStatusError))
 
@@ -69,9 +80,19 @@ def _retryable(exc: BaseException) -> bool:
 class FHIRClient:
     """Minimal FHIR R4 client over httpx."""
 
-    def __init__(self, settings: FHIRSettings, transport: httpx.AsyncBaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        settings: FHIRSettings,
+        transport: httpx.AsyncBaseTransport | None = None,
+        *,
+        require_https: bool = False,
+    ) -> None:
         headers = {"Accept": FHIR_JSON}
-        if settings.bearer_token is not None:
+        self._auth: SMARTBackendAuth | None = None
+        if settings.smart.client_id is not None:
+            self._auth = SMARTBackendAuth(settings.smart, settings.base_url, require_https=require_https,
+                                          transport=transport)
+        elif settings.bearer_token is not None:
             headers["Authorization"] = f"Bearer {settings.bearer_token.get_secret_value()}"
         self._settings = settings
         self._http = httpx.AsyncClient(
@@ -79,11 +100,14 @@ class FHIRClient:
             headers=headers,
             timeout=httpx.Timeout(settings.request_timeout_s),
             transport=transport,
+            auth=self._auth,
         )
 
     async def aclose(self) -> None:
-        """Close the connection pool."""
+        """Close the connection pools."""
         await self._http.aclose()
+        if self._auth is not None:
+            await self._auth.aclose()
 
     async def _get(self, url: str, params: Mapping[str, str] | None = None) -> Resource:
         try:
@@ -103,8 +127,7 @@ class FHIRClient:
             )
             raise FHIRUnavailableError(f"FHIR server returned {exc.status}.") from exc
         except httpx.HTTPError as exc:
-            log.warning("fhir.transport_error", error_type=type(exc).__name__)
-            raise FHIRUnavailableError("FHIR server unreachable or timed out.") from exc
+            raise _unavailable(exc) from exc
         if resp.status_code == 404:
             raise FHIRNotFoundError(url.split("/", maxsplit=1)[0])
         if resp.status_code >= 400:
@@ -175,8 +198,7 @@ class FHIRClient:
         try:
             resp = await self._http.post("", json=bundle, headers={"Content-Type": FHIR_JSON})
         except httpx.HTTPError as exc:
-            log.warning("fhir.transport_error", error_type=type(exc).__name__)
-            raise FHIRUnavailableError("FHIR server unreachable or timed out.") from exc
+            raise _unavailable(exc) from exc
         if resp.status_code in {400, 404, 405, 501}:
             raise BatchUnsupportedError(f"FHIR server rejected a batch request ({resp.status_code}).")
         if resp.status_code >= 300:
@@ -214,7 +236,7 @@ class FHIRClient:
         try:
             resp = await self._http.post("", json=bundle, headers={"Content-Type": FHIR_JSON})
         except httpx.HTTPError as exc:
-            raise FHIRUnavailableError("FHIR server unreachable or timed out.") from exc
+            raise _unavailable(exc) from exc
         if resp.status_code >= 300:
             raise FHIRUnavailableError(f"FHIR transaction rejected ({resp.status_code}).")
         result: Resource = resp.json()

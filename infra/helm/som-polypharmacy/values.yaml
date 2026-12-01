@@ -36,6 +36,12 @@ config:
   # Enable per hospital after checking that its FHIR server accepts batch GETs for this client:
   # a server answering 403 to batches would make every check "history unavailable".
   SOM_FHIR__BATCH: "false"
+  # SMART Backend Services sign-in (docs/operations/fhir-sign-in.md). The hospital registers our public
+  # key (`som-smart jwks`) and gives the client id. Token endpoint: discovered from the FHIR server's
+  # /.well-known/smart-configuration unless SOM_FHIR__SMART__TOKEN_URL is set (https only).
+  SOM_FHIR__SMART__CLIENT_ID: "TODO(decision): client id issued by the hospital"
+  SOM_FHIR__SMART__KEY_ID: "TODO(decision): kid of the registered public key, e.g. som-2027-01"
+  SOM_FHIR__SMART__ALGORITHM: RS384
   SOM_TERMINOLOGY__BASE_URL: ""          # Snowstorm FHIR base; empty = exact SNOMED matching only
   SOM_LLM__BASE_URL: ""                  # self-hosted vLLM in-cluster; empty = template/rule-based fallbacks
   SOM_AUTH__ISSUER: "TODO(decision): https://auth.<domain>/realms/som"
@@ -64,7 +70,7 @@ secrets:
     SOM_DATABASE__KB_ADMIN_URL: database-kb-admin-url # member of som_kb_admin (KB import/activation only)
     SOM_REDIS__URL: redis-url                         # rediss:// (TLS) with AUTH
     SOM_TELEMETRY__PATIENT_ID_HASH_KEY: patient-id-hash-key
-    SOM_FHIR__BEARER_TOKEN: fhir-bearer-token
+    SOM_FHIR__SMART__PRIVATE_KEY: fhir-smart-private-key # PEM signing key for the SMART sign-in
     SOM_CDS__CLIENTS: cds-clients                     # JSON list of trusted EHR clients + JWKS URLs
     SOM_RETENTION__DATABASE_URL: database-retention-url # member of som_retention (purge job only)
   # Set false only for local/kind clusters: then create Secret "<release>-secrets" yourself.
@@ -150,7 +156,7 @@ networkPolicy:
     redis: []           # ElastiCache
     kafka: []
     fhir: []            # hospital FHIR server(s)
-    auth: []            # Keycloak / EHR authorization server (JWKS)
+    auth: []            # Keycloak / EHR authorization server (JWKS, SMART token endpoint)
     llm: []             # in-cluster vLLM (or its node CIDR)
     terminology: []
 

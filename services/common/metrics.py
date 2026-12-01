@@ -99,6 +99,12 @@ RISK_SHADOW = Counter(
 RISK_MODEL_LOADED = Gauge(
     "som_risk_model_loaded", "1 if a shadow risk model is loaded in this process.", multiprocess_mode="min"
 )
+SMART_TOKENS = Counter(
+    "som_smart_token_total",
+    "SMART backend-services sign-ins by outcome (issued / failed / stale_reused: renewal failed, "
+    "the current token was still valid and was used).",
+    ["outcome"],
+)
 DICTATIONS = Counter(
     "som_dictations_total",
     "Dictation uploads by outcome (transcribed / disabled / unavailable / rejected).",

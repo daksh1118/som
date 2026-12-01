@@ -53,6 +53,7 @@ The tech team is **waiting** on these. Each one unblocks real work.
 | ☐ | **Ethics approval and access to past patient records** for training the AI model | Real training data must be approved and de-identified first |
 | ☐ | **Medicine-name dictionary service** (needs a licence) | Makes illness matching more complete |
 | ☐ | **Login setup** with each hospital's records system | Doctors need to sign in through it |
+| ☐ | **Register our system's own login** with each hospital's records system: they give us an ID, we give them our public key (the software for this is built) | Background re-checks and saving warnings to the record need it |
 | ☐ | **Which hospitals and records systems** connect first | Each one needs a separate setup |
 | ☐ | **App language**: English only, or also Hindi or others? | The screens are English today; explanations already come in Hindi too |
 | ☐ | **Message system** for background re-checks | So warnings update when new lab results arrive |
